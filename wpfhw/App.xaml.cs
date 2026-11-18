@@ -1,4 +1,5 @@
-﻿using System.Windows;
+using System.Windows;
+using wpfhw.Services;
 
 namespace wpfhw
 {
@@ -19,7 +20,8 @@ namespace wpfhw
             AppThemeMode mode = AppThemeMode.System;
             try
             {
-                mode = AppSettings.Load().ThemeMode;
+                AppServices.Initialize();
+                mode = AppServices.Settings.ThemeMode;
             }
             catch (Exception ex)
             {
@@ -42,6 +44,17 @@ namespace wpfhw
             }
 
             NativeBootstrap.EnsureTrayStarted();
+
+            // 启动期异常（XAML 绑定、资源查找等）默认会让进程静默退出，这里先写日志再提示。
+            DispatcherUnhandledException += (_, args) =>
+            {
+                AppStorage.Log($"UI exception: {args.Exception}");
+                MessageBox.Show(args.Exception.Message, "Wpfhw 出错", MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+                args.Handled = true;
+            };
+            AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+                AppStorage.Log($"Unhandled exception: {args.ExceptionObject}");
 
             var splash = new SplashScreen();
             splash.Show();

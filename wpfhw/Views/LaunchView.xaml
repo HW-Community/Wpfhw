@@ -1,0 +1,182 @@
+<UserControl x:Class="wpfhw.Views.LaunchView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             AllowDrop="True"
+             Drop="Root_Drop" DragOver="Root_DragOver"
+             FontFamily="Segoe UI, Microsoft YaHei UI, Microsoft YaHei">
+    <UserControl.Resources>
+        <!-- 胶囊里的两个小按钮：透明底，选中时文字变强调色 -->
+        <Style x:Key="PillButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeSecondaryText}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="12 4"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="11"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource ThemeCardAltBackground}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- 顶部：当前实例 + 实例选择 -->
+        <Grid Grid.Row="0" Margin="0 0 0 14" MaxWidth="1080" HorizontalAlignment="Center">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <Border x:Name="instanceIcon" Width="56" Height="56" CornerRadius="18"
+                    Background="{DynamicResource ThemeAccentSoft}">
+                <Grid>
+                    <TextBlock x:Name="txtInstanceInitial" Text="?" FontSize="22" FontWeight="Bold"
+                               Foreground="{DynamicResource ThemeAccent}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <Border x:Name="instanceIconClip" CornerRadius="18" ClipToBounds="True">
+                        <Image x:Name="imgInstanceIcon" Stretch="UniformToFill"
+                               RenderOptions.BitmapScalingMode="HighQuality"/>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <StackPanel Grid.Column="1" Margin="16 0 0 0" VerticalAlignment="Center">
+                <TextBlock x:Name="txtInstanceName" Text="未选择实例" FontSize="24" FontWeight="Bold"
+                           Foreground="{DynamicResource ThemePrimaryText}"
+                           TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="txtInstanceVersion" Text="请选择一个已安装的实例" FontSize="13"
+                           Foreground="{DynamicResource ThemeSecondaryText}" Margin="0 5 0 0"
+                           TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+
+            <Button Grid.Column="2" Content="实例选择" Style="{StaticResource SecondaryButton}"
+                    Height="40" VerticalAlignment="Center" Click="BtnInstances_Click"/>
+        </Grid>
+
+        <!-- 中部：账号与启动 -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled"
+                      HorizontalContentAlignment="Stretch">
+            <Border x:Name="launchCard"
+                    Background="{DynamicResource ThemeCardBackground}"
+                    BorderBrush="{DynamicResource ThemeBorder}"
+                    BorderThickness="1" CornerRadius="20" Padding="36 28"
+                    MaxWidth="620" HorizontalAlignment="Center">
+                <StackPanel MaxWidth="420" HorizontalAlignment="Center" VerticalAlignment="Center">
+
+                    <!-- 头像 + 登录方式胶囊 -->
+                    <Grid x:Name="avatarHost" Width="120" HorizontalAlignment="Center">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="120"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Border Width="120" Height="120" CornerRadius="30" ClipToBounds="True"
+                                Background="{DynamicResource ThemeCardAltBackground}">
+                            <Image x:Name="imgSkin" Stretch="UniformToFill"
+                                   RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+                        </Border>
+
+                        <Border Grid.Row="1" Margin="0 -10 0 0" HorizontalAlignment="Center"
+                                Padding="3" CornerRadius="14"
+                                Background="{DynamicResource ThemeCardBackground}"
+                                BorderBrush="{DynamicResource ThemeBorder}" BorderThickness="1">
+                            <StackPanel x:Name="loginPanel" Orientation="Horizontal">
+                                <Button x:Name="btnModeMicrosoft" Content="正版" Tag="Microsoft"
+                                        Click="LoginMode_Click" Style="{StaticResource PillButton}"/>
+                                <Button x:Name="btnModeOffline" Content="离线" Tag="Offline"
+                                        Click="LoginMode_Click" Style="{StaticResource PillButton}"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <TextBlock x:Name="txtPlayerName" FontSize="26" FontWeight="Bold"
+                               HorizontalAlignment="Center" Margin="0 18 0 0"
+                               Foreground="{DynamicResource ThemePrimaryText}"
+                               TextTrimming="CharacterEllipsis"/>
+
+                    <!-- 正版：三个操作按钮 -->
+                    <UniformGrid x:Name="panelMs" Columns="3" Margin="0 16 0 0"
+                                 Visibility="Collapsed">
+                        <Button Content="修改玩家档案" Style="{StaticResource SecondaryButton}"
+                                Margin="0 0 8 0" Click="BtnProfile_Click"/>
+                        <Button Content="更改披风" Style="{StaticResource SecondaryButton}"
+                                Margin="0 0 8 0" Click="BtnCape_Click"/>
+                        <Button Content="切换账号" Style="{StaticResource SecondaryButton}"
+                                Click="BtnSwitchAccount_Click"/>
+                    </UniformGrid>
+
+                    <!-- 离线：一个输入框 + 历史用户 -->
+                    <StackPanel x:Name="panelOffline" Margin="0 16 0 0">
+                        <TextBox x:Name="txtOfflineName" Height="42"
+                                 Style="{StaticResource ModernTextBox}"
+                                 FontSize="14" FontWeight="Normal"
+                                 Tag="输入离线游戏名"
+                                 TextChanged="OfflineName_Changed"
+                                 KeyDown="OfflineName_KeyDown"
+                                 LostFocus="OfflineName_LostFocus"/>
+                        <StackPanel Orientation="Horizontal" Margin="0 10 0 0">
+                            <TextBlock Text="历史账户" FontSize="12" VerticalAlignment="Center" Margin="0 0 8 0"
+                                       Foreground="{DynamicResource ThemeTertiaryText}"/>
+                            <ComboBox x:Name="cbbOfflineHistory" Width="200" Height="34"
+                                      Style="{StaticResource ModernComboBox}"
+                                      FontSize="12" FontWeight="Normal"
+                                      SelectionChanged="OfflineHistory_Changed"/>
+                        </StackPanel>
+                        <TextBlock x:Name="txtOfflineHint" FontSize="12" Margin="0 8 0 0"
+                                   Foreground="{DynamicResource ThemeTertiaryText}"
+                                   TextWrapping="Wrap" Visibility="Collapsed"/>
+                    </StackPanel>
+
+                    <Border x:Name="accountStatus" Margin="0 16 0 0" Visibility="Collapsed"
+                            Background="{DynamicResource ThemeCardAltBackground}"
+                            CornerRadius="12" Padding="12 10">
+                        <TextBlock x:Name="txtAccountStatus" FontSize="12"
+                                   Foreground="{DynamicResource ThemeSecondaryText}"
+                                   TextWrapping="Wrap"/>
+                    </Border>
+
+                    <Button x:Name="btnLaunch" Content="启动游戏" Margin="0 26 0 0"
+                            Style="{StaticResource PrimaryButton}"
+                            Height="56" FontSize="17" Click="BtnLaunch_Click"/>
+
+                    <TextBlock x:Name="txtLaunchStatus" FontSize="12" Margin="0 12 0 0"
+                               Foreground="{DynamicResource ThemeTertiaryText}"
+                               TextAlignment="Center" TextWrapping="Wrap"/>
+
+                    <Button x:Name="btnInstanceSettings" Content="实例设置" Margin="0 12 0 0"
+                            Style="{StaticResource LinkButton}" FontSize="12"
+                            HorizontalAlignment="Center" Click="BtnInstanceSettings_Click"/>
+                </StackPanel>
+            </Border>
+        </ScrollViewer>
+
+        <Border x:Name="dropOverlay" Grid.RowSpan="2" Visibility="Collapsed" Panel.ZIndex="60"
+                Background="#CC2563EB" CornerRadius="20">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                <TextBlock Text="松开以导入整合包" FontSize="24" FontWeight="Bold"
+                           Foreground="White" HorizontalAlignment="Center"/>
+                <TextBlock Text="支持 .mrpack、.zip 等格式" FontSize="13"
+                           Foreground="#E6FFFFFF" HorizontalAlignment="Center" Margin="0 8 0 0"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

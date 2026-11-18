@@ -1,0 +1,198 @@
+<UserControl x:Class="wpfhw.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FontFamily="Segoe UI, Microsoft YaHei UI, Microsoft YaHei">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0 0 0 16">
+            <TextBlock Text="设置" FontSize="24" FontWeight="Bold"
+                       Foreground="{DynamicResource ThemePrimaryText}"/>
+            <TextBlock Text="启动器外观与下载行为" FontSize="12"
+                       Foreground="{DynamicResource ThemeTertiaryText}" Margin="0 4 0 0"/>
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled"
+                      HorizontalContentAlignment="Stretch">
+            <StackPanel MaxWidth="820" HorizontalAlignment="Center" Margin="0 0 0 12">
+                <Border Background="{DynamicResource ThemeCardBackground}"
+                        BorderBrush="{DynamicResource ThemeBorder}"
+                        BorderThickness="1"
+                        CornerRadius="16" Padding="20" Margin="0 0 0 16">
+                    <StackPanel>
+                        <TextBlock Text="外观" FontSize="14" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource ThemePrimaryText}" Margin="0 0 0 12"/>
+                        <TextBlock Text="选择应用的主题模式" FontSize="12"
+                                   Foreground="{DynamicResource ThemeTertiaryText}" Margin="0 0 0 12"/>
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="btnThemeLight" Content="浅色" Tag="Light"
+                                    Click="ThemeButton_Click" Style="{StaticResource ThemeSegmentButton}"/>
+                            <Button x:Name="btnThemeDark" Content="深色" Tag="Dark"
+                                    Click="ThemeButton_Click" Style="{StaticResource ThemeSegmentButton}"/>
+                            <Button x:Name="btnThemeSystem" Content="跟随系统" Tag="System"
+                                    Click="ThemeButton_Click" Style="{StaticResource ThemeSegmentButton}"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border Background="{DynamicResource ThemeCardBackground}"
+                        BorderBrush="{DynamicResource ThemeBorder}"
+                        BorderThickness="1"
+                        CornerRadius="16" Padding="20" Margin="0 0 0 16">
+                    <StackPanel>
+                        <TextBlock Text="下载" FontSize="14" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource ThemePrimaryText}" Margin="0 0 0 12"/>
+                        <TextBlock Text="多线程数（同时下载的文件数）" FontSize="12"
+                                   Foreground="{DynamicResource ThemeTertiaryText}" Margin="0 0 0 12"/>
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="btnThreadMinus" Content="−" Width="36" Height="36"
+                                    Style="{StaticResource SecondaryButton}" Padding="0" FontSize="18"
+                                    Click="BtnThreadMinus_Click"/>
+                            <TextBlock x:Name="txtThreadCount" Text="8" FontSize="18" FontWeight="Bold"
+                                       Foreground="{DynamicResource ThemePrimaryText}"
+                                       VerticalAlignment="Center" HorizontalAlignment="Center"
+                                       Width="60"/>
+                            <Button x:Name="btnThreadPlus" Content="+" Width="36" Height="36"
+                                    Style="{StaticResource SecondaryButton}" Padding="0" FontSize="18"
+                                    Click="BtnThreadPlus_Click"/>
+                            <TextBlock Text="线程" FontSize="13"
+                                       Foreground="{DynamicResource ThemeSecondaryText}"
+                                       VerticalAlignment="Center" Margin="12 0 0 0"/>
+                        </StackPanel>
+                        <TextBlock Text="原版游戏的客户端、依赖库、资源文件会按这个线程数同时下载；数值越大越快，建议 8-16。"
+                                   FontSize="12" Foreground="{DynamicResource ThemeTertiaryText}"
+                                   TextWrapping="Wrap" Margin="0 12 0 0"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Background="{DynamicResource ThemeCardBackground}"
+                        BorderBrush="{DynamicResource ThemeBorder}"
+                        BorderThickness="1"
+                        CornerRadius="16" Padding="20" Margin="0 0 0 16">
+                    <StackPanel>
+                        <TextBlock Text="游戏" FontSize="14" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource ThemePrimaryText}" Margin="0 0 0 12"/>
+
+                        <CheckBox x:Name="chkVersionIsolation"
+                                  Content="启用版本隔离"
+                                  Style="{StaticResource SettingsCheckBox}"
+                                  Checked="Isolation_Changed"
+                                  Unchecked="Isolation_Changed"/>
+                        <TextBlock Text="开启后每个实例使用独立的 game 目录；关闭后所有实例共用全局游戏目录（原隔离目录会保留）。"
+                                   FontSize="12" Foreground="{DynamicResource ThemeTertiaryText}"
+                                   TextWrapping="Wrap" Margin="22 0 0 14"/>
+
+                        <TextBlock Text="原版游戏下载源" FontSize="12" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource ThemeSecondaryText}" Margin="0 0 0 6"/>
+                        <ComboBox x:Name="cbbDownloadSource" Width="240" Height="40"
+                                  HorizontalAlignment="Left"
+                                  Style="{StaticResource ModernComboBox}"
+                                  SelectionChanged="DownloadSource_Changed">
+                            <ComboBoxItem Content="BMCLAPI（推荐）" Tag="Bmclapi"/>
+                            <ComboBoxItem Content="Mojang 官方" Tag="Official"/>
+                        </ComboBox>
+                        <TextBlock Text="影响原版游戏安装的清单、客户端、依赖库和资源文件；首选源不可用时自动回退另一个源。"
+                                   FontSize="12" Foreground="{DynamicResource ThemeTertiaryText}"
+                                   TextWrapping="Wrap" Margin="0 8 0 0"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Background="{DynamicResource ThemeCardBackground}"
+                        BorderBrush="{DynamicResource ThemeBorder}"
+                        BorderThickness="1"
+                        CornerRadius="16" Padding="20" Margin="0 0 0 16">
+                    <StackPanel>
+                        <TextBlock Text="默认下载文件夹" FontSize="14" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource ThemePrimaryText}" Margin="0 0 0 12"/>
+                        <TextBlock Text="下载文件时默认保存到此目录，可随时在下载确认页临时更改"
+                                   FontSize="12" Foreground="{DynamicResource ThemeTertiaryText}"
+                                   TextWrapping="Wrap" Margin="0 0 0 12"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="txtDefaultDownloadPath"
+                                     Style="{StaticResource ModernTextBox}"
+                                     IsReadOnly="True" Height="40"
+                                     FontSize="13" FontWeight="Normal"
+                                     Margin="0 0 10 0"/>
+                            <Button Grid.Column="1" Content="浏览..."
+                                    Style="{StaticResource SecondaryButton}"
+                                    Click="BtnBrowseDefaultDownloadPath_Click"
+                                    Margin="0 0 8 0"/>
+                            <Button Grid.Column="2" Content="桌面"
+                                    Style="{StaticResource SecondaryButton}"
+                                    Click="BtnResetDownloadPath_Click"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <Border Background="{DynamicResource ThemeCardBackground}"
+                        BorderBrush="{DynamicResource ThemeBorder}"
+                        BorderThickness="1"
+                        CornerRadius="16" Padding="20" Margin="0 0 0 16">
+                    <StackPanel>
+                        <TextBlock Text="下载行为" FontSize="14" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource ThemePrimaryText}" Margin="0 0 0 12"/>
+
+                        <CheckBox x:Name="chkCreateTypeSubfolder"
+                                  Content="按资源类型创建子文件夹"
+                                  Style="{StaticResource SettingsCheckBox}"
+                                  Checked="DownloadOption_Changed"
+                                  Unchecked="DownloadOption_Changed"/>
+                        <TextBlock Text="例如模组会保存到 Downloads/mod，资源包保存到 Downloads/resourcepack"
+                                   FontSize="12" Foreground="{DynamicResource ThemeTertiaryText}"
+                                   TextWrapping="Wrap" Margin="22 0 0 12"/>
+
+                        <CheckBox x:Name="chkOverwriteExisting"
+                                  Content="覆盖已存在的同名文件"
+                                  Style="{StaticResource SettingsCheckBox}"
+                                  Checked="DownloadOption_Changed"
+                                  Unchecked="DownloadOption_Changed"/>
+                        <TextBlock Text="关闭后若文件已存在，将自动添加序号后保存"
+                                   FontSize="12" Foreground="{DynamicResource ThemeTertiaryText}"
+                                   TextWrapping="Wrap" Margin="22 0 0 12"/>
+
+                        <CheckBox x:Name="chkOpenFolderAfterDownload"
+                                  Content="下载完成后打开所在文件夹"
+                                  Style="{StaticResource SettingsCheckBox}"
+                                  Checked="DownloadOption_Changed"
+                                  Unchecked="DownloadOption_Changed"/>
+                        <TextBlock Text="每次成功下载后自动在资源管理器中打开保存目录"
+                                   FontSize="12" Foreground="{DynamicResource ThemeTertiaryText}"
+                                   TextWrapping="Wrap" Margin="22 0 0 12"/>
+
+                        <CheckBox x:Name="chkSkipDownloadConfirm"
+                                  Content="跳过下载确认，点击后直接开始"
+                                  Style="{StaticResource SettingsCheckBox}"
+                                  Checked="DownloadOption_Changed"
+                                  Unchecked="DownloadOption_Changed"/>
+                        <TextBlock Text="关闭确认页后，下载将直接使用上方的默认文件夹"
+                                   FontSize="12" Foreground="{DynamicResource ThemeTertiaryText}"
+                                   TextWrapping="Wrap" Margin="22 0 0 0"/>
+                    </StackPanel>
+                </Border>
+
+                <Button x:Name="btnGithub" Click="BtnGithub_Click"
+                        HorizontalAlignment="Center" Margin="0 20 0 0"
+                        Style="{StaticResource LinkButton}"
+                        ToolTip="访问 GitHub 仓库">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Width="22" Height="22" Stretch="Uniform"
+                              Fill="{DynamicResource ThemePrimaryText}"
+                              Data="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/>
+                        <TextBlock Text="HW-Community / Wpfhw" FontSize="13"
+                                   Foreground="{DynamicResource ThemeSecondaryText}"
+                                   VerticalAlignment="Center" Margin="8 0 0 0"/>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

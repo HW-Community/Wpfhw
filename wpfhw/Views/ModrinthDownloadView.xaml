@@ -1,0 +1,483 @@
+<UserControl x:Class="wpfhw.Views.ModrinthDownloadView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FontFamily="Segoe UI, Microsoft YaHei UI, Microsoft YaHei">
+    <UserControl.Resources>
+        <Storyboard x:Key="SpinnerSpin" RepeatBehavior="Forever">
+            <DoubleAnimation Storyboard.TargetName="spinRotate"
+                             Storyboard.TargetProperty="Angle"
+                             From="0" To="360" Duration="0:0:1"/>
+            <DoubleAnimation Storyboard.TargetName="spinCoreScale"
+                             Storyboard.TargetProperty="ScaleX"
+                             From="0.7" To="1.3" Duration="0:0:0.5" AutoReverse="True">
+                <DoubleAnimation.EasingFunction>
+                    <CubicEase EasingMode="EaseInOut"/>
+                </DoubleAnimation.EasingFunction>
+            </DoubleAnimation>
+            <DoubleAnimation Storyboard.TargetName="spinCoreScale"
+                             Storyboard.TargetProperty="ScaleY"
+                             From="0.7" To="1.3" Duration="0:0:0.5" AutoReverse="True">
+                <DoubleAnimation.EasingFunction>
+                    <CubicEase EasingMode="EaseInOut"/>
+                </DoubleAnimation.EasingFunction>
+            </DoubleAnimation>
+        </Storyboard>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid x:Name="panelSearch" RenderTransformOrigin="0.5,0.5">
+            <Grid.RenderTransform>
+                <TranslateTransform X="0" Y="0"/>
+            </Grid.RenderTransform>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <Border Grid.Row="0"
+                    Background="{DynamicResource ThemeCardBackground}"
+                    BorderBrush="{DynamicResource ThemeBorder}"
+                    BorderThickness="1"
+                    CornerRadius="18"
+                    Padding="14" Margin="0 0 0 16">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                    <TextBox x:Name="txtSearchKey" Width="300" Height="40"
+                             Style="{StaticResource ModernTextBox}"
+                             FontSize="16" FontWeight="Bold"
+                             Tag="搜索模组(支持中文)..."
+                             Margin="0 0 10 0"
+                             KeyDown="TxtSearchKey_KeyDown"/>
+
+                    <ComboBox x:Name="cbbGameVersion" Width="130" Height="40"
+                              Style="{StaticResource ModernComboBox}"
+                              IsEditable="True" Margin="0 0 10 0">
+                        <ComboBoxItem Content="全部版本"/>
+                        <ComboBoxItem Content="1.20.1"/>
+                        <ComboBoxItem Content="1.20.4"/>
+                        <ComboBoxItem Content="1.21"/>
+                        <ComboBoxItem Content="1.21.1"/>
+                        <ComboBoxItem Content="26.1"/>
+                        <ComboBoxItem Content="26.2"/>
+                    </ComboBox>
+
+                    <ComboBox x:Name="cbbLoader" Width="110" Height="40"
+                              Style="{StaticResource ModernComboBox}"
+                              Margin="0 0 10 0">
+                        <ComboBoxItem Content="全部"/>
+                        <ComboBoxItem Content="fabric"/>
+                        <ComboBoxItem Content="forge"/>
+                        <ComboBoxItem Content="neoforge"/>
+                        <ComboBoxItem Content="quilt"/>
+                    </ComboBox>
+
+                    <Button x:Name="btnSearch" Content="搜索"
+                            Style="{StaticResource PrimaryButton}"
+                            Height="40" Click="BtnSearch_Click"/>
+                </StackPanel>
+            </Border>
+
+            <ListBox x:Name="lstModResult" Grid.Row="2"
+                     SelectionChanged="LstModResult_SelectionChanged"
+                     Background="Transparent" BorderThickness="0"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     ScrollViewer.PanningMode="VerticalOnly">
+                <ListBox.RenderTransform>
+                    <TranslateTransform X="0" Y="0"/>
+                </ListBox.RenderTransform>
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem" BasedOn="{StaticResource ModListItem}"/>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="72"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <Border Grid.Column="0" Width="64" Height="64"
+                                    CornerRadius="16" Margin="0 0 16 0"
+                                    Background="{DynamicResource ThemeCardBackground}"
+                                    ClipToBounds="True"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center">
+                                <Image Source="{Binding IconUrl}"
+                                       Stretch="UniformToFill"
+                                       Width="64" Height="64">
+                                    <Image.Style>
+                                        <Style TargetType="Image">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IconUrl}" Value="">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IconUrl}" Value="{x:Null}">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Image.Style>
+                                </Image>
+                            </Border>
+
+                            <Border Grid.Column="0" Width="64" Height="64"
+                                    CornerRadius="16" Margin="0 0 16 0"
+                                    Background="{DynamicResource ThemeCardAltBackground}"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IconUrl}" Value="">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IconUrl}" Value="{x:Null}">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <TextBlock Text="?" FontSize="24"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           Foreground="{DynamicResource ThemeTertiaryText}"/>
+                            </Border>
+
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Title}" FontSize="16"
+                                           FontWeight="SemiBold" Foreground="{DynamicResource ThemePrimaryText}"/>
+                                <TextBlock Text="{Binding Description}"
+                                           Foreground="{DynamicResource ThemeSecondaryText}" FontSize="13"
+                                           TextWrapping="Wrap" MaxWidth="600"
+                                           Margin="0 4 0 0" LineHeight="20"/>
+                                <TextBlock Text="{Binding DownloadsDisplay}"
+                                           Foreground="{DynamicResource ThemeTertiaryText}" FontSize="12"
+                                           Margin="0 4 0 0"/>
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+
+            <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0 12 0 0">
+                <Ellipse x:Name="statusDot" Width="8" Height="8" Fill="#34c759" Margin="0 0 8 0"
+                         Visibility="Collapsed"/>
+                <TextBlock x:Name="txtStatusMsg" VerticalAlignment="Center"
+                           Foreground="{DynamicResource ThemeTertiaryText}" FontSize="12"
+                           TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+
+            <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="0 8 0 0" HorizontalAlignment="Center">
+                <Button x:Name="btnPrevPage" Content="上一页"
+                        Style="{StaticResource SecondaryButton}"
+                        Click="BtnPrevPage_Click" Margin="0 0 10 0"/>
+                <Button x:Name="btnNextPage" Content="下一页"
+                        Style="{StaticResource SecondaryButton}"
+                        Click="BtnNextPage_Click"/>
+            </StackPanel>
+        </Grid>
+
+        <Grid x:Name="panelVersionDetail" Visibility="Collapsed"
+              RenderTransformOrigin="0.5,0.5">
+            <Grid.RenderTransform>
+                <TranslateTransform X="0" Y="0"/>
+            </Grid.RenderTransform>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <Button Grid.Row="0" Content="返回"
+                    Style="{StaticResource SecondaryButton}"
+                    HorizontalAlignment="Left" Margin="0 0 0 16"
+                    Click="BtnBack_Click"/>
+
+            <Border Grid.Row="1"
+                    Background="{DynamicResource ThemeCardBackground}"
+                    BorderBrush="{DynamicResource ThemeBorder}"
+                    BorderThickness="1"
+                    CornerRadius="20"
+                    Padding="24" Margin="0 0 0 16">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="80"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Grid Grid.Column="0" Width="72" Height="72">
+                        <Border Width="72" Height="72"
+                                CornerRadius="18" ClipToBounds="True"
+                                Background="{DynamicResource ThemeCardAltBackground}">
+                            <Image Source="{Binding SelectedMod.IconUrl}"
+                                   Stretch="UniformToFill">
+                                <Image.Style>
+                                    <Style TargetType="Image">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedMod.IconUrl}" Value="">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding SelectedMod.IconUrl}" Value="{x:Null}">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Image.Style>
+                            </Image>
+                        </Border>
+                        <TextBlock Text="?" FontSize="28"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource ThemeTertiaryText}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedMod.IconUrl}" Value="">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding SelectedMod.IconUrl}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
+
+                    <StackPanel Grid.Column="1" Margin="16 0 0 0">
+                        <TextBlock Text="{Binding SelectedMod.Title}" FontSize="22"
+                                   FontWeight="Bold" Foreground="{DynamicResource ThemePrimaryText}"/>
+                        <TextBlock Text="{Binding SelectedMod.Description}"
+                                   Foreground="{DynamicResource ThemeSecondaryText}" TextWrapping="Wrap"
+                                   Margin="0 6 0 0" FontSize="13" LineHeight="22"/>
+                        <StackPanel Orientation="Horizontal" Margin="0 12 0 0">
+                            <Button x:Name="btnOpenExternal" Content="访问 Modrinth"
+                                    Style="{StaticResource SecondaryButton}"
+                                    Margin="0 0 8 0" Click="BtnOpenModrinth_Click"/>
+                            <Button Content="复制名称"
+                                    Style="{StaticResource SecondaryButton}"
+                                    Click="BtnCopyName_Click"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <StackPanel Grid.Row="2" Margin="0 0 0 12">
+                <TextBlock Text="选择游戏版本" FontSize="12" FontWeight="SemiBold"
+                           Foreground="{DynamicResource ThemeTertiaryText}" Margin="0 0 0 8"/>
+                <ScrollViewer HorizontalScrollBarVisibility="Auto"
+                              VerticalScrollBarVisibility="Disabled"
+                              PanningMode="HorizontalOnly">
+                    <StackPanel x:Name="panelVersionTags" Orientation="Horizontal"/>
+                </ScrollViewer>
+            </StackPanel>
+
+            <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" CanContentScroll="False">
+                <ItemsControl x:Name="itemsVersionGroups">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="{DynamicResource ThemeCardBackground}"
+                                    BorderBrush="{DynamicResource ThemeBorder}"
+                                    BorderThickness="1"
+                                    CornerRadius="16"
+                                    Margin="0 6 0 0" Padding="16">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+
+                                    <StackPanel Grid.Row="0" Orientation="Horizontal">
+                                        <TextBlock Text="{Binding VersionNumber}"
+                                                   FontSize="16" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource ThemePrimaryText}"/>
+                                        <Border Background="#ff9500" CornerRadius="10"
+                                                Padding="6 2" Margin="10 0 0 0"
+                                                Visibility="{Binding IsPreview, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                            <TextBlock Text="预览版" FontSize="10" Foreground="#ffffff"/>
+                                        </Border>
+                                        <Border Background="#34c759" CornerRadius="10"
+                                                Padding="6 2" Margin="10 0 0 0"
+                                                Visibility="{Binding IsRelease, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                            <TextBlock Text="正式版" FontSize="10" Foreground="#ffffff"/>
+                                        </Border>
+                                    </StackPanel>
+
+                                    <TextBlock Grid.Row="1" Text="{Binding VersionInfo}"
+                                               Foreground="{DynamicResource ThemeTertiaryText}" FontSize="12"
+                                               Margin="0 6 0 0"/>
+
+                                    <Button Grid.Row="2" Content="下载"
+                                            Style="{StaticResource PrimaryButton}"
+                                            Width="100" Height="36"
+                                            Margin="0 10 0 0"
+                                            HorizontalAlignment="Left"
+                                            Tag="{Binding}"
+                                            Click="BtnDownloadVersion_Click"/>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Grid>
+
+        <Grid x:Name="panelDownloadConfirm" Visibility="Collapsed"
+              RenderTransformOrigin="0.5,0.5">
+            <Grid.RenderTransform>
+                <TranslateTransform X="0" Y="0"/>
+            </Grid.RenderTransform>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <Button Grid.Row="0" Content="返回"
+                    Style="{StaticResource SecondaryButton}"
+                    HorizontalAlignment="Left" Margin="0 0 0 16"
+                    Click="BtnBackFromDownload_Click"/>
+
+            <TextBlock Grid.Row="1" Text="确认下载" FontSize="24"
+                       FontWeight="Bold" Foreground="{DynamicResource ThemePrimaryText}" Margin="0 0 16 0"/>
+
+            <Border Grid.Row="2"
+                    Background="{DynamicResource ThemeCardBackground}"
+                    BorderBrush="{DynamicResource ThemeBorder}"
+                    BorderThickness="1"
+                    CornerRadius="16"
+                    Padding="16" Margin="0 0 0 16">
+                <StackPanel>
+                    <TextBlock Text="文件信息" FontSize="12" FontWeight="SemiBold"
+                               Foreground="{DynamicResource ThemeTertiaryText}" Margin="0 0 0 8"/>
+                    <TextBlock x:Name="txtDownloadFileName" FontSize="16"
+                               Foreground="{DynamicResource ThemePrimaryText}" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="txtDownloadVersionInfo" FontSize="13"
+                               Foreground="{DynamicResource ThemeSecondaryText}" Margin="0 4 0 0"/>
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Row="3"
+                    Background="{DynamicResource ThemeCardBackground}"
+                    BorderBrush="{DynamicResource ThemeBorder}"
+                    BorderThickness="1"
+                    CornerRadius="16"
+                    Padding="16" Margin="0 0 0 16">
+                <StackPanel>
+                    <TextBlock Text="保存位置" FontSize="12" FontWeight="SemiBold"
+                               Foreground="{DynamicResource ThemeTertiaryText}" Margin="0 0 0 8"/>
+                    <TextBlock x:Name="txtSaveHint" FontSize="12" Margin="0 0 0 8"
+                               Foreground="{DynamicResource ThemeSecondaryText}"
+                               TextWrapping="Wrap"/>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBox x:Name="txtDownloadPath" Width="500" Height="40"
+                                 Style="{StaticResource ModernTextBox}"
+                                 IsReadOnly="True"
+                                 Margin="0 0 10 0"/>
+                        <Button Content="更改位置"
+                                Style="{StaticResource SecondaryButton}"
+                                Click="BtnBrowseDownloadPath_Click"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Button Grid.Row="4" Content="开始下载"
+                    Style="{StaticResource PrimaryButton}"
+                    Height="48" Width="200"
+                    HorizontalAlignment="Left"
+                    Click="BtnStartDownload_Click"/>
+        </Grid>
+
+        <Grid x:Name="panelDownloading" Visibility="Collapsed"
+              RenderTransformOrigin="0.5,0.5">
+            <Grid.RenderTransform>
+                <TranslateTransform X="0" Y="0"/>
+            </Grid.RenderTransform>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <TextBlock Grid.Row="0" Text="正在下载" FontSize="24"
+                       FontWeight="Bold" Foreground="{DynamicResource ThemePrimaryText}" Margin="0 0 16 0"/>
+
+            <TextBlock x:Name="txtDownloadingFile" Grid.Row="1"
+                       FontSize="16" Foreground="{DynamicResource ThemeSecondaryText}" Margin="0 0 12 0"
+                       TextTrimming="CharacterEllipsis"/>
+
+            <Border Grid.Row="2" Background="{DynamicResource ThemeCardAltBackground}" CornerRadius="6" Height="8"
+                    Margin="0 0 0 8">
+                <Grid>
+                    <Rectangle x:Name="progressBarFill"
+                               Fill="{DynamicResource ThemeAccent}"
+                               RadiusX="4" RadiusY="4"
+                               HorizontalAlignment="Left"
+                               Width="0"/>
+                </Grid>
+            </Border>
+
+            <TextBlock x:Name="txtDownloadPercent" Grid.Row="3"
+                       HorizontalAlignment="Right"
+                       Foreground="{DynamicResource ThemeTertiaryText}" FontSize="12"/>
+        </Grid>
+
+        <Grid x:Name="overlaySearching" Visibility="Collapsed" Panel.ZIndex="100">
+            <Border Background="{DynamicResource ThemeWindowBackground}" Opacity="0.55"/>
+            <Border HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Background="{DynamicResource ThemeCardBackground}"
+                    BorderBrush="{DynamicResource ThemeBorder}"
+                    BorderThickness="1"
+                    CornerRadius="20"
+                    Padding="34 26"
+                    RenderTransformOrigin="0.5,0.5">
+                <Border.Effect>
+                    <DropShadowEffect ShadowDepth="6" BlurRadius="28" Opacity="0.20" Direction="270" Color="#000000"/>
+                </Border.Effect>
+                <Border.RenderTransform>
+                    <ScaleTransform x:Name="searchingCardScale" ScaleX="1" ScaleY="1"/>
+                </Border.RenderTransform>
+                <StackPanel>
+                    <Grid Width="54" Height="54" HorizontalAlignment="Center">
+                        <Ellipse Width="50" Height="50"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center"
+                                 Stroke="{DynamicResource ThemeBorder}" StrokeThickness="4"/>
+                        <Path Data="M 27,2 A 25,25 0 1 1 2,27"
+                              Stroke="{DynamicResource ThemeAccent}"
+                              StrokeThickness="4"
+                              StrokeStartLineCap="Round"
+                              StrokeEndLineCap="Round">
+                            <Path.RenderTransform>
+                                <RotateTransform x:Name="spinRotate" CenterX="27" CenterY="27"/>
+                            </Path.RenderTransform>
+                        </Path>
+                        <Ellipse x:Name="spinCore" Width="12" Height="12"
+                                 Fill="{DynamicResource ThemeAccent}"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center"
+                                 RenderTransformOrigin="0.5,0.5">
+                            <Ellipse.RenderTransform>
+                                <ScaleTransform x:Name="spinCoreScale" ScaleX="1" ScaleY="1"/>
+                            </Ellipse.RenderTransform>
+                        </Ellipse>
+                    </Grid>
+                    <TextBlock Text="正在搜索..."
+                               Foreground="{DynamicResource ThemeSecondaryText}"
+                               FontSize="13" FontWeight="SemiBold"
+                               HorizontalAlignment="Center"
+                               Margin="0 18 0 0"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

@@ -1,0 +1,49 @@
+<UserControl x:Class="wpfhw.Views.DownloadView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:wpfhw.Views"
+             FontFamily="Segoe UI, Microsoft YaHei UI, Microsoft YaHei">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="196"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <Border x:Name="navHost" Grid.Column="0" Margin="0 0 16 0" Padding="8"
+                Background="{DynamicResource ThemeCardBackground}"
+                BorderBrush="{DynamicResource ThemeBorder}"
+                BorderThickness="1" CornerRadius="20">
+            <Grid>
+                <Border x:Name="subIndicator"
+                        HorizontalAlignment="Stretch" VerticalAlignment="Top"
+                        Height="0" Opacity="0" CornerRadius="14"
+                        Background="{DynamicResource ThemeAccentSoft}"
+                        IsHitTestVisible="False">
+                    <Border.RenderTransform>
+                        <TranslateTransform x:Name="subIndicatorOffset"/>
+                    </Border.RenderTransform>
+                </Border>
+
+                <StackPanel x:Name="subNavPanel" VerticalAlignment="Top">
+                    <Button x:Name="subVanilla" Content="原版游戏" Tag="vanilla"
+                            Click="SubNav_Click" Style="{StaticResource SubNavButton}"
+                            Foreground="{DynamicResource ThemeAccent}" FontWeight="SemiBold"/>
+                    <Button Content="模组" Tag="mod" Click="SubNav_Click"
+                            Style="{StaticResource SubNavButton}"/>
+                    <Button Content="资源包" Tag="resourcepack" Click="SubNav_Click"
+                            Style="{StaticResource SubNavButton}"/>
+                    <Button Content="光影" Tag="shader" Click="SubNav_Click"
+                            Style="{StaticResource SubNavButton}"/>
+                    <Button Content="整合包" Tag="modpack" Click="SubNav_Click"
+                            Style="{StaticResource SubNavButton}"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Column="1" ClipToBounds="True">
+            <local:VanillaDownloadView x:Name="viewVanilla"/>
+            <local:ModrinthDownloadView x:Name="viewModrinth" Visibility="Collapsed"/>
+            <local:LoaderSelectView x:Name="viewLoader" Visibility="Collapsed"/>
+        </Grid>
+    </Grid>
+</UserControl>

@@ -5,6 +5,7 @@ namespace wpfhw;
 public static class AppStorage
 {
     public static string RootDirectory { get; private set; } = "";
+    public static string MinecraftDirectory { get; private set; } = "";
     public static string SettingsFile { get; private set; } = "";
     public static string LogFile { get; private set; } = "";
     public static string CacheDirectory { get; private set; } = "";
@@ -17,6 +18,7 @@ public static class AppStorage
         if (_initialized) return;
 
         RootDirectory = Path.Combine(AppContext.BaseDirectory, ".wpfhw");
+        MinecraftDirectory = Path.Combine(AppContext.BaseDirectory, ".minecraft");
         SettingsFile = Path.Combine(RootDirectory, "settings.json");
         CacheDirectory = Path.Combine(RootDirectory, "cache");
         IconCacheDirectory = Path.Combine(CacheDirectory, "icons");
@@ -28,6 +30,7 @@ public static class AppStorage
         LogFile = Path.Combine(logDir, "app.log");
 
         Directory.CreateDirectory(RootDirectory);
+        Directory.CreateDirectory(MinecraftDirectory);
         Directory.CreateDirectory(CacheDirectory);
         Directory.CreateDirectory(IconCacheDirectory);
         Directory.CreateDirectory(logDir);

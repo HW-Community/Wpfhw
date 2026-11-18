@@ -12,6 +12,18 @@ public enum AppThemeMode
     System
 }
 
+public enum LoginMode
+{
+    Microsoft,
+    Offline
+}
+
+public enum DownloadSource
+{
+    Bmclapi,
+    Official
+}
+
 public class AppSettings
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -34,8 +46,8 @@ public class AppSettings
     /// <summary>主题模式，默认跟随系统</summary>
     public AppThemeMode ThemeMode { get; set; } = AppThemeMode.System;
 
-    /// <summary>最大并发下载线程数（1-16），默认 3</summary>
-    public int MaxDownloadThreads { get; set; } = 3;
+    /// <summary>多线程下载数（同时下载的文件数，1-64），默认 8</summary>
+    public int MaxDownloadThreads { get; set; } = 8;
 
     /// <summary>下载时将按资源类型（mod / resourcepack 等）创建子文件夹</summary>
     public bool CreateTypeSubfolder { get; set; }
@@ -49,6 +61,25 @@ public class AppSettings
     /// <summary>点击下载后跳过确认页，直接开始下载</summary>
     public bool SkipDownloadConfirm { get; set; }
 
+    public string SelectedInstanceId { get; set; } = "";
+    public LoginMode LoginMode { get; set; } = LoginMode.Offline;
+    public string OfflineUsername { get; set; } = "Player";
+
+    /// <summary>用过的离线游戏名，最新的排在前面。</summary>
+    public List<string> OfflineUsernames { get; set; } = new();
+    public string JavaPath { get; set; } = "";
+    public int MemoryMb { get; set; } = 4096;
+    public string JvmArgs { get; set; } = "";
+
+    /// <summary>安装 Fabric 时一并装 Fabric API（多数模组需要）。</summary>
+    public bool InstallFabricApiWithLoader { get; set; } = true;
+
+    /// <summary>每个实例使用独立 game 目录；关闭后所有实例共用全局目录。</summary>
+    public bool VersionIsolation { get; set; } = true;
+
+    /// <summary>原版游戏安装的首选下载源，失败时自动回退另一个源。</summary>
+    public DownloadSource DownloadSource { get; set; } = DownloadSource.Bmclapi;
+
     public static AppSettings Load()
     {
         AppStorage.Initialize();
@@ -61,9 +92,17 @@ public class AppSettings
                 var loaded = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions);
                 if (loaded != null)
                 {
-                    loaded.MaxDownloadThreads = Math.Clamp(loaded.MaxDownloadThreads, 1, 16);
+                    loaded.MaxDownloadThreads = Math.Clamp(loaded.MaxDownloadThreads, 1, 64);
+                    loaded.MemoryMb = Math.Clamp(loaded.MemoryMb, 512, 32768);
                     if (!Enum.IsDefined(loaded.ThemeMode))
                         loaded.ThemeMode = AppThemeMode.System;
+                    if (!Enum.IsDefined(loaded.LoginMode))
+                        loaded.LoginMode = LoginMode.Offline;
+                    if (!Enum.IsDefined(loaded.DownloadSource))
+                        loaded.DownloadSource = DownloadSource.Bmclapi;
+                    if (string.IsNullOrWhiteSpace(loaded.OfflineUsername))
+                        loaded.OfflineUsername = "Player";
+                    loaded.OfflineUsernames ??= new List<string>();
                     return loaded;
                 }
             }
@@ -73,6 +112,16 @@ public class AppSettings
         }
 
         return new AppSettings();
+    }
+
+    /// <summary>记住离线游戏名，最多保留 8 个。</summary>
+    public void RememberOfflineUser(string name)
+    {
+        if (!Services.OfflineIdentity.IsValidName(name)) return;
+        OfflineUsernames.RemoveAll(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase));
+        OfflineUsernames.Insert(0, name);
+        while (OfflineUsernames.Count > 8)
+            OfflineUsernames.RemoveAt(OfflineUsernames.Count - 1);
     }
 
     public void Save()

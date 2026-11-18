@@ -16,7 +16,7 @@
   </a>
 </p>
 
-Wpfhw 是一款基于 WPF 构建的 Windows 桌面应用，通过 [Modrinth API](https://docs.modrinth.com) 帮你搜索、浏览和下载 Minecraft 模组、整合包、资源包和光影包。告别浏览器里来回翻页的繁琐操作，在一个窗口里完成从检索到下载的全部流程。
+Wpfhw 是一款基于 WPF 构建的 Windows 桌面应用，通过 [Modrinth API](https://docs.modrinth.com) 帮你搜索、浏览和下载 Minecraft 模组、整合包、资源包和光影包。告别浏览器里来回翻页的繁琐操作，在一个窗口里完成从检索到下载的全部流程。内置的「下载」页同时支持原版游戏的多线程并行安装。
 
 ---
 
@@ -41,12 +41,16 @@ Wpfhw 是一款基于 WPF 构建的 Windows 桌面应用，通过 [Modrinth API]
 - **精细筛选** — 按游戏版本、加载器（Fabric / Forge / Quilt / NeoForge 等）、分类标签过滤结果
 - **版本管理** — 查看每个项目的全部历史版本，按游戏版本和加载器筛选可用文件
 - **一键下载** — 选中版本即可直接下载到本地，无需跳转浏览器
+- **原版游戏下载** — 从 Mojang 版本清单中挑选任意正式版 / 快照，一键安装客户端、依赖库与全部资源文件
+- **多线程并行下载** — 原版游戏的客户端、依赖库、资源文件同时下载（默认 8 线程，可在设置中调整），安装期间页面不锁定，可继续挑选其他版本并行安装
+- **嵌入式加载器** — 安装原版后可选择追加 Fabric / Forge，并自动创建对应的启动实例
+- **断点续传与校验** — 下载中途取消或网络中断后再次安装会从断点继续，并按 SHA-1 / 大小校验文件完整性
 - **现代 UI** — v26.1.1 全新界面设计与视觉美化，操作流畅直观
 - **原生体验** — 纯 WPF 桌面应用，启动快、占用低，离线浏览已缓存的项目信息
 
 ## 截图预览
 
-> v26.1.1 新版界面
+> 新版界面
 
 ![Wpfhw 主界面](screenshots/logo.png)
 
@@ -70,28 +74,42 @@ Wpfhw 是一款基于 WPF 构建的 Windows 桌面应用，通过 [Modrinth API]
 
 ### 首次启动
 
-首次打开应用时无需额外配置，程序会自动连接 Modrinth API。如遇网络问题，请检查代理设置是否正确。
+首次打开应用时无需额外配置，程序会自动连接 Modrinth API。如遇网络问题，请检查代理设置是否正确；原版游戏下载源可在「设置 → 原版游戏下载源」中切换。
 
 ## 使用说明
 
-### 搜索资源
+### 下载资源
 
-在顶部搜索栏输入关键词（如 `sodium`、`fabric api`），选择资源类型和筛选条件后点击搜索，结果列表会展示项目名称、简介、下载量和图标。
+1. 在顶部「下载」页左侧选择资源类型：原版游戏 / 模组 / 资源包 / 光影 / 整合包
+2. 输入关键词（如 `sodium`、`fabric api`，支持中文），选择游戏版本和加载器后点击搜索
+3. 点击搜索结果中的项目卡片，进入详情页；在版本列表中按游戏版本筛选
+4. 选择目标版本，点击下载按钮，文件将保存到设定的下载目录中
 
-### 下载文件
+### 安装原版游戏
 
-1. 点击搜索结果中的项目卡片，进入详情页
-2. 在版本列表中按游戏版本和加载器筛选
-3. 选择目标版本，点击下载按钮
-4. 文件将保存到应用设定的下载目录中（可在设置中修改默认路径）
+1. 在「下载」页左侧选择「原版游戏」，按关键词搜索，或按正式版 / 快照筛选
+2. 点击某个版本右侧的「安装」（双击版本行也可以），安装任务立即进入队列
+3. 如果需要加载器，直接点该行的「Fabric」或「Forge」按钮，安装原版后会接着装加载器
+4. 安装期间页面不会锁定，可以继续搜索并安装其他版本——它们会并行执行
+
+点击「全部安装」可以把当前列表里所有未安装的版本一次性加入队列。
+
+### 任务管理
+
+- 主界面右下角的悬浮球实时显示所有下载 / 安装任务的进度，点击可展开任务列表
+- 每个任务显示分类、当前步骤、进度条，可单独取消；也可一键「全部取消」或「清空已完成」
+- 任务在后台并行执行，可随时切回其他页面
 
 ### 常见操作
 
 | 操作 | 说明 |
 |------|------|
-| 修改下载路径 | 设置 → 下载目录 |
-| 切换资源类型 | 搜索栏旁的下拉菜单 |
-| 查看项目主页 | 详情页点击「在 Modrinth 查看」 |
+| 修改下载路径 | 设置 → 默认下载文件夹 |
+| 切换资源类型 | 下载页左侧的二级导航 |
+| 查看项目主页 | 详情页点击「访问 Modrinth」 |
+| 调整原版下载线程数 | 设置 → 下载 → 多线程数（默认 8，建议 8-16） |
+| 切换原版下载源 | 设置 → 游戏 → 原版游戏下载源 |
+| 查看进行中的任务 | 主界面右下角的任务管理悬浮球 |
 
 ## 技术栈
 
@@ -101,6 +119,8 @@ Wpfhw 是一款基于 WPF 构建的 Windows 桌面应用，通过 [Modrinth API]
 | 开发语言 | C# |
 | 运行时 | .NET 10（框架依赖版需安装 Desktop Runtime；自包含版已内置） |
 | API 对接 | Modrinth API v2（`https://api.modrinth.com/v2`） |
+| 原版数据源 | Mojang Piston Meta 版本清单 / BMCLAPI 镜像 / Fabric Meta / Forge Maven |
+| 并行下载 | `Parallel.ForEachAsync` + 带并发信号的共享 `HttpClient` 下载引擎（仅用于原版游戏） |
 | HTTP 请求 | `HttpClient` / RESTful 调用 |
 | 数据格式 | JSON |
 
@@ -114,6 +134,14 @@ Wpfhw 基于以下核心接口实现功能：
 - `GET /v2/version_file/{hash}` — 通过文件哈希查询版本信息
 
 API 要求所有请求携带唯一标识的 `User-Agent` 头，格式建议为 `HW-Community/Wpfhw/版本号`。完整文档参见 [Modrinth API 文档](https://docs.modrinth.com)。
+
+### 原版下载流程
+
+- `GET version_manifest_v2.json` — 版本清单（BMCLAPI 优先，失败回退 Mojang）
+- `GET /version/{id}/json` — 版本 JSON，决定客户端、依赖库、资源索引
+- 下载项一次性拆分为任务列表，按「设置」中的线程数并行抓取，全部通过同一个下载引擎：
+  - 同一目标文件生成稳定的 `.part` 分片，支持断点续传
+  - 按 SHA-1 / 大小校验，失败自动切换镜像源并重试
 
 ## 本地开发
 
@@ -152,6 +180,7 @@ WPF 主程序会把 native 的托盘/CLI 组件作为资源嵌入，单文件产
 命令行用法（三种发布形态均可用）：
 
 ```bat
+dist\Release\framework-single\Wpfhw.exe
 dist\Release\framework-single\Wpfhw.exe search sodium
 dist\Release\framework-single\Wpfhw.exe download fabric-api
 ```
@@ -176,6 +205,8 @@ dist\Release\framework-single\Wpfhw.exe download fabric-api
 
 - [Modrinth](https://modrinth.com) — 提供 Minecraft 模组分发平台及开放的 REST API
 - [Modrinth API 文档](https://docs.modrinth.com) — 完整的接口参考
+- [BMCLAPI](https://bmclapi2.bangbang93.com) — 原版资源、依赖库与资源文件的国内镜像
+- [Fabric](https://fabricmc.net) / [Minecraft Forge](https://files.minecraftforge.net) — 加载器元数据与安装器
 - 所有为本项目提出建议和反馈的用户
 
 ---

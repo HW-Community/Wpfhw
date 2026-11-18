@@ -13,6 +13,8 @@
 		<SelfContained>true</SelfContained>
 		<RuntimeIdentifier>win-x64</RuntimeIdentifier>
 		<IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+		<!-- 不把依赖包的 XML 文档复制到发布目录，保持单文件发布只有一个 exe。 -->
+		<AllowedReferenceRelatedFileExtensions>.pdb</AllowedReferenceRelatedFileExtensions>
 	</PropertyGroup>
 
 	<PropertyGroup>
@@ -32,6 +34,9 @@
 			<Link>Native\Wpfhw.exe</Link>
 			<LogicalName>wpfhw.Native.Wpfhw.exe</LogicalName>
 		</EmbeddedResource>
+	</ItemGroup>
+	<ItemGroup>
+	  <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4314.35" />
 	</ItemGroup>
 
 	<Target Name="EnsureNativePayload" BeforeTargets="Publish" Condition="!Exists('$(NativePayloadPath)')">
