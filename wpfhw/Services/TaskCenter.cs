@@ -305,6 +305,7 @@ public sealed class TaskCenter
             {
                 AppStorage.Log($"Task #{task.Id} ({task.Name}) failed: {ex}");
                 task.Fail(ex.Message);
+                Notifications.Error($"任务失败：{task.Name}", ex.ToString(), AppStorage.LogFile);
                 tcs.TrySetException(ex);
             }
             finally

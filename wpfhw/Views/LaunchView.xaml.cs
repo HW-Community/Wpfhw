@@ -1,4 +1,5 @@
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -27,6 +28,7 @@ public partial class LaunchView : UserControl, INavPage
         InitializeComponent();
         _instances.Changed += (_, _) => Dispatcher.BeginInvoke(UpdateCurrent);
         _auth.Changed += (_, _) => Dispatcher.BeginInvoke(UpdateAccount);
+        JavaProvisioner.Changed += (_, _) => Dispatcher.BeginInvoke(UpdateCurrent);
         Loaded += (_, _) => UpdateCurrent();
     }
 
@@ -53,6 +55,13 @@ public partial class LaunchView : UserControl, INavPage
         bool hasInstance = instance != null;
         btnLaunch.IsEnabled = hasInstance && !_launching;
         btnInstanceSettings.IsEnabled = hasInstance;
+
+        int requiredJava = instance == null ? 0 : _instances.RequiredJava(instance);
+        bool javaReady = requiredJava <= 0 || JavaProvisioner.HasSuitable(requiredJava);
+        btnLaunch.Opacity = javaReady ? 1 : 0.55;
+        btnLaunch.ToolTip = javaReady
+            ? null
+            : $"缺少 Java {requiredJava}，点击启动会自动下载";
 
         string? icon = instance == null ? null : _instances.GetIcon(instance);
         if (icon != null)
@@ -208,24 +217,19 @@ public partial class LaunchView : UserControl, INavPage
         UpdateAccount();
     }
 
-    private async void BtnProfile_Click(object sender, RoutedEventArgs e)
+    private void BtnProfile_Click(object sender, RoutedEventArgs e)
     {
-        if (_auth.Current == null)
-        {
-            await SignInAsync();
-            return;
-        }
-        OpenUrl("https://www.minecraft.net/msaprofile/mygames");
+        // 无论启动器里是否已登录，都直接打开官方档案页，由网页自己处理登录。
+        Notifications.Info("正在打开玩家档案…");
+        if (OpenUrl("https://www.minecraft.net/msaprofile/mygames"))
+            Notifications.Info("已在浏览器中打开玩家档案");
     }
 
-    private async void BtnCape_Click(object sender, RoutedEventArgs e)
+    private void BtnCape_Click(object sender, RoutedEventArgs e)
     {
-        if (_auth.Current == null)
-        {
-            await SignInAsync();
-            return;
-        }
-        OpenUrl("https://www.minecraft.net/msaprofile/mygames/editskin");
+        Notifications.Info("正在打开披风设置…");
+        if (OpenUrl("https://www.minecraft.net/msaprofile/mygames/editskin"))
+            Notifications.Info("已在浏览器中打开披风设置");
     }
 
     private async void BtnSwitchAccount_Click(object sender, RoutedEventArgs e) => await SignInAsync();
@@ -254,18 +258,39 @@ public partial class LaunchView : UserControl, INavPage
         _ = LoadSkinAsync();
     }
 
-    private static void OpenUrl(string url)
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr ShellExecuteW(IntPtr hwnd, string? operation,
+                                               string file, string? parameters,
+                                               string? directory, int showCommand);
+
+    private static bool OpenUrl(string url)
     {
+        // 优先走 Windows 原生 ShellExecute，比 Process.Start 对 URL 关联更可靠。
+        try
+        {
+            var result = ShellExecuteW(IntPtr.Zero, "open", url, null, null, 1);
+            if (result.ToInt64() > 32) return true;
+        }
+        catch
+        {
+        }
+
         try
         {
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
             {
-                FileName = url,
-                UseShellExecute = true
+                FileName = "cmd.exe",
+                Arguments = $"/c start \"\" \"{url}\"",
+                UseShellExecute = false,
+                CreateNoWindow = true
             });
+            return true;
         }
-        catch
+        catch (Exception ex)
         {
+            Notifications.Error("无法打开网页",
+                $"系统没有成功打开浏览器。\n{ex.Message}\n请手动复制链接：{url}", url);
+            return false;
         }
     }
 
@@ -403,6 +428,23 @@ public partial class LaunchView : UserControl, INavPage
             return;
         }
 
+        int requiredJava = _instances.RequiredJava(instance);
+        if (requiredJava > 0 && !JavaProvisioner.HasSuitable(requiredJava))
+        {
+            if (JavaProvisioner.IsQueued(requiredJava))
+            {
+                Notifications.Warn($"Java {requiredJava} 正在下载，请稍候");
+            }
+            else
+            {
+                JavaProvisioner.QueueIfMissing(requiredJava);
+                Notifications.Warn($"缺少 Java {requiredJava}，已加入任务管理自动下载（清华镜像）");
+            }
+
+            txtLaunchStatus.Text = $"缺少 Java {requiredJava}，正在自动下载";
+            return;
+        }
+
         LaunchIdentity identity;
         if (_settings.LoginMode == LoginMode.Offline)
         {
@@ -442,13 +484,16 @@ public partial class LaunchView : UserControl, INavPage
             AppServices.Running.Track(instance, process);
 
             // 不显示 PID；只明确告诉玩家游戏已经启动。
-            txtLaunchStatus.Text = "已启动游戏";
+            txtLaunchStatus.Text = "";
+            Notifications.Info($"已启动 {instance.Name}");
             UpdateCurrent();
         }
         catch (Exception ex)
         {
-            // 只有失败时才提示，成功时不打扰。
-            txtLaunchStatus.Text = $"启动失败：{ex.Message}";
+            txtLaunchStatus.Text = "启动失败，详情见弹窗";
+            string logPath = Path.Combine(
+                _instances.GetGameDir(instance), "logs", "launcher-java.log");
+            Notifications.Error("启动失败", ex.ToString(), logPath);
         }
         finally
         {

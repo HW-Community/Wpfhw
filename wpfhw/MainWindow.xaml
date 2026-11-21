@@ -160,6 +160,36 @@
             <views:RunningGamesMenu x:Name="runningMenu"
                                     HorizontalAlignment="Right" VerticalAlignment="Bottom"
                                     Margin="0 0 26 22" Panel.ZIndex="101"/>
+
+            <!-- 普通信息提示，不拦截点击 -->
+            <Border x:Name="toastHost" Panel.ZIndex="200"
+                    HorizontalAlignment="Center" VerticalAlignment="Top"
+                    Margin="0 72 0 0" Padding="18 10"
+                    Background="{DynamicResource ThemeCardBackground}"
+                    BorderBrush="{DynamicResource ThemeBorder}"
+                    BorderThickness="1" CornerRadius="14"
+                    Visibility="Collapsed" Opacity="0"
+                    IsHitTestVisible="False">
+                <Border.Effect>
+                    <DropShadowEffect ShadowDepth="4" BlurRadius="20" Opacity="0.18"
+                                      Direction="270" Color="#000000"/>
+                </Border.Effect>
+                <Border.RenderTransform>
+                    <TranslateTransform x:Name="toastShift"/>
+                </Border.RenderTransform>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Border x:Name="toastAccent" Width="4" CornerRadius="2"
+                            Margin="0 0 12 0"
+                            Background="{DynamicResource ThemeAccent}"/>
+                    <TextBlock x:Name="txtToast" Grid.Column="1" FontSize="13"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource ThemePrimaryText}"/>
+                </Grid>
+            </Border>
         </Grid>
     </Border>
 </Window>

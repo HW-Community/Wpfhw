@@ -422,6 +422,7 @@ public sealed class ModpackInstaller
     {
         var versions = AppServices.Versions;
         var summary = new MinecraftVersionSummary { Id = mcVersion };
+        JavaProvisioner.QueueIfMissing(JavaProvisioner.RequiredForMinecraft(mcVersion));
         progress.Report(new InstallProgress($"准备安装 {name}", 2));
 
         if (!versions.IsInstalled(mcVersion))
@@ -445,7 +446,7 @@ public sealed class ModpackInstaller
         string loaderName = loader.IsVanilla ? "vanilla" : loader.Kind;
         var existing = AppServices.Instances.Items.FirstOrDefault(i =>
             i.VersionId == versionId && string.Equals(i.Loader, loaderName, StringComparison.OrdinalIgnoreCase));
-        var instance = existing ?? AppServices.Instances.Create(name, versionId, loaderName);
+        var instance = existing ?? AppServices.Instances.Create(name, versionId, loaderName, mcVersion);
         InstanceFolders.EnsureCore(instance.GameDir, !loader.IsVanilla);
         return instance;
     }

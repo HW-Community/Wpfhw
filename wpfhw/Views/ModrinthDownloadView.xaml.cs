@@ -49,6 +49,7 @@ public partial class ModrinthDownloadView : UserControl
     private string _pendingDownloadProjectType = "mod";
     private ModFile? _pendingDownloadFile;
     private VersionDisplayItem? _pendingVersion;
+    private bool _savePathChosen;
     private CancellationTokenSource? _searchCts;
     private int _currentOffset;
     private const int PageSize = 30;
@@ -803,40 +804,92 @@ public partial class ModrinthDownloadView : UserControl
         _pendingVersion = item;
         _pendingDownloadFile = mainFile;
         _pendingDownloadProjectType = _downloadProjectType;
-        _downloadPath = ResolveSaveDir(_downloadProjectType) ?? _downloadPath;
+
+        // 自动找与这个文件版本、加载器都匹配的实例文件夹。
+        var match = FindInstanceFolder(_downloadProjectType, item.Version);
+        if (match is { } found)
+        {
+            _downloadPath = found.Folder;
+            _savePathChosen = true;
+        }
+        else if (_downloadProjectType == "modpack")
+        {
+            _downloadPath = DownloadIO.ResolveSaveDirectory(_settings, _downloadProjectType, out string dir)
+                ? dir : DownloadIO.ResolveRoot(_settings);
+            _savePathChosen = true;
+        }
+        else
+        {
+            // 没有匹配实例或文件夹：必须让用户选一个安装位置。
+            _downloadPath = "";
+            _savePathChosen = false;
+        }
 
         if (_settings.SkipDownloadConfirm)
         {
+            if (!_savePathChosen && !ChooseSaveFolder()) return;
             StartDownload(mainFile, _pendingDownloadProjectType);
             return;
         }
 
-        string? folder = InstanceFolderOf(_downloadProjectType);
-        txtSaveHint.Text = folder != null
-            ? $"将保存到当前实例的 {Path.GetFileName(folder)} 文件夹"
-            : "数据包需要放进某个存档的 datapacks 文件夹，默认保存到下载文件夹";
-        txtDownloadPath.Text = _downloadPath;
+        txtSaveHint.Text = match switch
+        {
+            { } m => $"将保存到实例「{m.Name}」的 {Path.GetFileName(m.Folder)} 文件夹",
+            _ when _downloadProjectType == "modpack" => "将保存到默认下载文件夹",
+            _ => "未找到匹配此游戏版本和加载器的实例文件夹，请先选择安装位置"
+        };
+        txtDownloadPath.Text = string.IsNullOrWhiteSpace(_downloadPath) ? "未选择" : _downloadPath;
         txtDownloadFileName.Text = mainFile.FileName;
         txtDownloadVersionInfo.Text =
             $"版本: {item.Version.VersionNumber} | MC版本: {string.Join(", ", item.Version.GameVersions.Take(3))}";
+        btnStartDownload.IsEnabled = _savePathChosen;
         SwitchPanel(panelDownloadConfirm, true);
     }
 
-    /// <summary>当前实例里该类内容的目录；没有实例或该类内容没有固定目录时返回 null。</summary>
-    private string? InstanceFolderOf(string projectType)
+    /// <summary>
+    /// 找与目标版本、加载器都匹配的实例，并确认对应的 mods / resourcepacks /
+    /// datapacks / shaderpacks 文件夹存在。
+    /// </summary>
+    private (string Folder, string Name)? FindInstanceFolder(string projectType, ModVersion version)
     {
-        var instance = AppServices.Instances.Selected;
-        if (instance == null) return null;
-        string? folder = InstanceFolders.FolderFor(projectType, AppServices.Instances.GetGameDir(instance));
-        return folder != null && Directory.Exists(folder) ? folder : null;
+        if (projectType is not ("mod" or "resourcepack" or "shader" or "datapack"))
+            return null;
+
+        var candidates = AppServices.Instances.Items
+            .Where(i => GameVersionMatches(i, version))
+            .Where(i => projectType != "mod" || LoaderMatches(i, version))
+            .OrderByDescending(i => i == AppServices.Instances.Selected)
+            .ThenByDescending(i => i.LastPlayed);
+
+        foreach (var instance in candidates)
+        {
+            string? folder = InstanceFolders.FolderFor(
+                projectType, AppServices.Instances.GetGameDir(instance));
+            if (folder != null && Directory.Exists(folder))
+                return (folder, instance.Name);
+        }
+
+        return null;
     }
 
-    /// <summary>优先放进当前实例对应文件夹，否则回退到默认下载文件夹。</summary>
-    private string? ResolveSaveDir(string projectType)
+    private static bool GameVersionMatches(GameInstance instance, ModVersion version)
     {
-        string? folder = InstanceFolderOf(projectType);
-        if (folder != null) return folder;
-        return DownloadIO.ResolveSaveDirectory(_settings, projectType, out string saveDir) ? saveDir : null;
+        if (string.IsNullOrWhiteSpace(instance.GameVersion) || version.GameVersions.Count == 0)
+            return false;
+
+        return version.GameVersions.Any(v =>
+            string.Equals(v, instance.GameVersion, StringComparison.OrdinalIgnoreCase) ||
+            instance.GameVersion.StartsWith(v + ".", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static bool LoaderMatches(GameInstance instance, ModVersion version)
+    {
+        string loader = instance.Loader.ToLowerInvariant();
+        if (loader is not ("fabric" or "forge" or "neoforge" or "quilt"))
+            return false;
+
+        return version.Loaders.Any(l =>
+            string.Equals(l, loader, StringComparison.OrdinalIgnoreCase));
     }
 
     private void BtnBackFromDownload_Click(object sender, RoutedEventArgs e)
@@ -845,35 +898,49 @@ public partial class ModrinthDownloadView : UserControl
         _pendingDownloadFile = null;
         _pendingVersion = null;
         _pendingDownloadProjectType = "mod";
+        _savePathChosen = false;
+        _downloadPath = "";
     }
 
     private void BtnBrowseDownloadPath_Click(object sender, RoutedEventArgs e)
     {
+        if (!ChooseSaveFolder()) return;
+        txtSaveHint.Text = "已手动指定安装位置（仅本次）";
+        btnStartDownload.IsEnabled = true;
+    }
+
+    private bool ChooseSaveFolder()
+    {
+        string start = string.IsNullOrWhiteSpace(_downloadPath)
+            ? DownloadIO.ResolveRoot(_settings)
+            : _downloadPath;
         var dialog = new Microsoft.Win32.OpenFolderDialog
         {
-            Title = "选择下载保存位置",
-            FolderName = _downloadPath
+            Title = "选择安装位置",
+            FolderName = start
         };
 
-        if (dialog.ShowDialog() != true) return;
-        // 只对本次下载生效，不覆盖默认下载文件夹，也不覆盖实例文件夹的自动匹配。
+        if (dialog.ShowDialog() != true) return false;
         _downloadPath = dialog.FolderName;
-        txtDownloadPath.Text = dialog.FolderName;
-        txtSaveHint.Text = "已手动指定保存位置（仅本次）";
+        _savePathChosen = true;
+        if (txtDownloadPath != null)
+            txtDownloadPath.Text = _downloadPath;
+        return true;
     }
 
     private void BtnStartDownload_Click(object sender, RoutedEventArgs e)
     {
         if (_pendingDownloadFile == null) return;
+        if (!_savePathChosen && !ChooseSaveFolder()) return;
         StartDownload(_pendingDownloadFile, _pendingDownloadProjectType);
     }
 
     private void StartDownload(ModFile file, string projectType)
     {
-        string? saveDir = ResolveSaveDir(projectType);
-        if (saveDir == null || !DownloadIO.TryCreateDirectory(saveDir))
+        string saveDir = _downloadPath;
+        if (string.IsNullOrWhiteSpace(saveDir) || !DownloadIO.TryCreateDirectory(saveDir))
         {
-            txtStatusMsg.Text = "无法创建下载目录，请检查默认下载文件夹权限";
+            txtStatusMsg.Text = "无法创建下载目录，请重新选择安装位置";
             return;
         }
 
@@ -889,8 +956,10 @@ public partial class ModrinthDownloadView : UserControl
         _pendingDownloadFile = null;
         _pendingVersion = null;
         _pendingDownloadProjectType = "mod";
+        _savePathChosen = false;
         SwitchPanel(panelVersionDetail, false);
         txtStatusMsg.Text = $"已加入任务管理：{fileName}";
+        Notifications.Info($"已加入下载任务：{fileName}");
         AppServices.Downloads.EnqueueDownload(request);
     }
 

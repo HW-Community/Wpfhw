@@ -12,6 +12,7 @@ public sealed class GameInstance : INotifyPropertyChanged
     private string _name = "新实例";
     private string _versionId = "";
     private string _loader = "vanilla";
+    private string _gameVersion = "";
     private string? _javaPath;
     private int? _memoryMb;
     private string? _extraJvmArgs;
@@ -44,6 +45,17 @@ public sealed class GameInstance : INotifyPropertyChanged
             _loader = value;
             OnPropertyChanged();
             OnPropertyChanged(nameof(VersionDisplay));
+        }
+    }
+
+    /// <summary>实例对应的 Minecraft 版本号，例如 1.20.1；用于匹配下载内容。</summary>
+    public string GameVersion
+    {
+        get => _gameVersion;
+        set
+        {
+            _gameVersion = value ?? "";
+            OnPropertyChanged();
         }
     }
 
@@ -133,6 +145,8 @@ public sealed class InstanceStore
                 {
                     if (string.IsNullOrWhiteSpace(instance.GameDir))
                         instance.GameDir = CreateGameDir();
+                    if (string.IsNullOrWhiteSpace(instance.GameVersion))
+                        instance.GameVersion = InferGameVersion(instance.Name, instance.VersionId);
                     Directory.CreateDirectory(instance.GameDir);
                     Items.Add(instance);
                 }
@@ -173,15 +187,20 @@ public sealed class InstanceStore
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    public GameInstance Create(string name, string versionId, string loader = "vanilla")
+    public GameInstance Create(string name, string versionId, string loader = "vanilla",
+                               string gameVersion = "")
     {
         string dir = CreateGameDir();
         Directory.CreateDirectory(dir);
+        string cleanName = string.IsNullOrWhiteSpace(name) ? "新实例" : name.Trim();
         var instance = new GameInstance
         {
-            Name = string.IsNullOrWhiteSpace(name) ? "新实例" : name.Trim(),
+            Name = cleanName,
             VersionId = versionId,
             Loader = string.IsNullOrWhiteSpace(loader) ? "vanilla" : loader,
+            GameVersion = string.IsNullOrWhiteSpace(gameVersion)
+                ? InferGameVersion(cleanName, versionId)
+                : gameVersion,
             GameDir = dir
         };
         Items.Add(instance);
@@ -192,20 +211,58 @@ public sealed class InstanceStore
     }
 
     public GameInstance EnsureForVersion(string versionId)
-        => EnsureForProfile($"{versionId} 原版", versionId, "vanilla");
+        => EnsureForProfile($"{versionId} 原版", versionId, "vanilla", versionId);
 
-    public GameInstance EnsureForProfile(string name, string versionId, string loader)
+    public GameInstance EnsureForProfile(string name, string versionId, string loader,
+                                         string gameVersion = "")
     {
         var existing = Items.FirstOrDefault(i =>
             i.VersionId == versionId &&
             string.Equals(i.Loader, loader, StringComparison.OrdinalIgnoreCase));
         if (existing != null)
         {
+            if (string.IsNullOrWhiteSpace(existing.GameVersion) && !string.IsNullOrWhiteSpace(gameVersion))
+            {
+                existing.GameVersion = gameVersion;
+                Save();
+            }
             Select(existing);
             LauncherProfiles.Sync(existing);
             return existing;
         }
-        return Create(name, versionId, loader);
+        return Create(name, versionId, loader, gameVersion);
+    }
+
+    /// <summary>旧实例没有记录游戏版本时，从实例名或版本 ID 推断。</summary>
+    private static string InferGameVersion(string name, string versionId)
+    {
+        var named = System.Text.RegularExpressions.Regex.Match(
+            name ?? "", @"\b(\d+\.\d+(?:\.\d+)?)\b");
+        if (named.Success) return named.Groups[1].Value;
+
+        string id = versionId ?? "";
+
+        // Fabric 的 profile ID 把加载器版本放在前面，游戏版本在最后。
+        var all = System.Text.RegularExpressions.Regex.Matches(id, @"\d+\.\d+(?:\.\d+)?");
+        if (all.Count == 0) return "";
+        if (id.StartsWith("fabric-loader-", StringComparison.OrdinalIgnoreCase))
+            return all[^1].Value;
+
+        // NeoForge 的新版本号 21.1.x 对应游戏 1.21.1。
+        if (id.StartsWith("neoforge-", StringComparison.OrdinalIgnoreCase))
+        {
+            var pair = System.Text.RegularExpressions.Regex.Match(id, @"neoforge-(\d+)\.(\d+)");
+            if (pair.Success && int.TryParse(pair.Groups[1].Value, out int major))
+            {
+                // 47.x 是 NeoForge 在 1.20.1 上的旧编号。
+                if (major == 47) return "1.20.1";
+                if (major is >= 20 and < 47) return $"1.{major}.{pair.Groups[2].Value}";
+            }
+            return "";
+        }
+
+        // Forge / 原版 / OptiFine 的 ID 都以游戏版本开头。
+        return all[0].Value;
     }
 
     public void Remove(GameInstance instance, bool deleteFiles = false)
@@ -231,18 +288,27 @@ public sealed class InstanceStore
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>实例使用的 Java 主版本要求（来自版本 JSON），未知时为 0。</summary>
+    /// <summary>实例使用的 Java 主版本要求（沿 inheritsFrom 找到原版版本 JSON），未知时为 0。</summary>
     public int RequiredJava(GameInstance instance)
+        => ReadRequiredJava(instance.VersionId, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+
+    private static int ReadRequiredJava(string versionId, HashSet<string> seen)
     {
+        if (string.IsNullOrWhiteSpace(versionId) || !seen.Add(versionId)) return 0;
         try
         {
-            string json = Path.Combine(AppServices.Versions.VersionsRoot, instance.VersionId,
-                instance.VersionId + ".json");
+            string json = Path.Combine(AppServices.Versions.VersionsRoot, versionId,
+                versionId + ".json");
             if (!File.Exists(json)) return 0;
+
             using var doc = JsonDocument.Parse(File.ReadAllText(json));
-            if (doc.RootElement.TryGetProperty("javaVersion", out var java) &&
+            var root = doc.RootElement;
+            if (root.TryGetProperty("javaVersion", out var java) &&
                 java.TryGetProperty("majorVersion", out var major))
                 return major.GetInt32();
+
+            if (root.TryGetProperty("inheritsFrom", out var parent))
+                return ReadRequiredJava(parent.GetString() ?? "", seen);
         }
         catch
         {

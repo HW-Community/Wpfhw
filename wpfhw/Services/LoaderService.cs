@@ -155,6 +155,12 @@ public sealed partial class MinecraftVersionService
                 throw new InvalidOperationException($"没有适用于 {summary.Id} 的 {display} 版本");
         }
 
+        // 兼容旧界面可能传来的完整显示名：forge-1.20.1-47.4.29 / neoforge-21.1.115。
+        if (!neo && loaderVersion.StartsWith($"forge-{summary.Id}-", StringComparison.OrdinalIgnoreCase))
+            loaderVersion = loaderVersion[($"forge-{summary.Id}-").Length..];
+        else if (neo && loaderVersion.StartsWith("neoforge-", StringComparison.OrdinalIgnoreCase))
+            loaderVersion = loaderVersion["neoforge-".Length..];
+
         string coordinate = neo ? loaderVersion : $"{summary.Id}-{loaderVersion}";
         string baseUrl = neo
             ? $"{NeoForgeMaven}/net/neoforged/neoforge/{coordinate}"
@@ -170,12 +176,27 @@ public sealed partial class MinecraftVersionService
         progress?.Report(new InstallProgress($"正在下载 {display} 安装器...", 90));
         await _downloads.EnsureFileAsync(new[] { $"{baseUrl}/{fileName}" }, installerPath, 0, null, ct);
 
-        var java = await JavaManager.EnsureAsync(8, progress, ct);
+        int installerJava = InstallerJava(summary.Id);
+        JavaProvisioner.QueueIfMissing(installerJava);
+        var java = await JavaProvisioner.EnsureReadyAsync(installerJava, progress, ct);
 
         progress?.Report(new InstallProgress($"正在运行 {display} 安装器（可能需要几分钟）...", 92));
         string profilesPath = Path.Combine(GameRoot, "launcher_profiles.json");
         if (!File.Exists(profilesPath))
             File.WriteAllText(profilesPath, "{\"profiles\":{},\"settings\":{},\"version\":3}");
+
+        // Forge 安装器默认把临时文件写到 %LOCALAPPDATA%\Temp；部分机器上该目录
+        // 权限不足会直接 AccessDenied。给它一个游戏目录内的可写临时目录。
+        string tempDir = Path.Combine(GameRoot, "temp", "forge-installer");
+        try
+        {
+            Directory.CreateDirectory(tempDir);
+        }
+        catch (Exception ex)
+        {
+            AppStorage.Log($"Create installer temp dir failed: {ex.Message}");
+            tempDir = Path.GetTempPath();
+        }
 
         var psi = new ProcessStartInfo
         {
@@ -186,7 +207,10 @@ public sealed partial class MinecraftVersionService
             RedirectStandardOutput = true,
             RedirectStandardError = true
         };
+        psi.Environment["TEMP"] = tempDir;
+        psi.Environment["TMP"] = tempDir;
         psi.ArgumentList.Add("-Djava.awt.headless=true");
+        psi.ArgumentList.Add($"-Djava.io.tmpdir={tempDir}");
         psi.ArgumentList.Add("-jar");
         psi.ArgumentList.Add(installerPath);
         psi.ArgumentList.Add("--installClient");
@@ -215,6 +239,17 @@ public sealed partial class MinecraftVersionService
         File.WriteAllText(Path.Combine(profileDir, ".installed"), DateTime.Now.ToString("O"));
         progress?.Report(new InstallProgress($"{display} {loaderVersion} 已安装", 99));
         return profileId;
+    }
+
+    /// <summary>Forge / NeoForge 安装器所需的 Java：1.20.5+ 用 21，1.17+ 用 17，旧版用 8。</summary>
+    private static int InstallerJava(string mcVersion)
+    {
+        if (Version.TryParse(mcVersion, out var version))
+        {
+            if (version >= new Version(1, 20, 5)) return 21;
+            if (version >= new Version(1, 17)) return 17;
+        }
+        return 8;
     }
 
     /// <summary>安装器生成的目录名带前缀，按前缀找最新生成的那个。</summary>

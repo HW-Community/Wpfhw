@@ -162,11 +162,13 @@ public partial class LoaderSelectView : UserControl
             var builds = await AppServices.Versions.GetForgeBuildsAsync(id, CancellationToken.None);
             if (builds.Count > 0)
             {
-                option.Latest.Add(new LoaderBuild($"forge-{id}-{builds[0].Version}", "最新"));
+                // 这里只需要 Forge 自身的构建号，例如 47.4.29；
+                // 安装器会自己拼成 1.20.1-47.4.29，不能再带 forge- 前缀。
+                option.Latest.Add(new LoaderBuild(builds[0].Version, "最新"));
                 if (builds.Count > 1)
-                    option.Recommended.Add(new LoaderBuild($"forge-{id}-{builds[1].Version}", "推荐"));
+                    option.Recommended.Add(new LoaderBuild(builds[1].Version, "推荐"));
                 option.History.AddRange(builds.Skip(2)
-                    .Select(b => new LoaderBuild($"forge-{id}-{b.Version}", "")));
+                    .Select(b => new LoaderBuild(b.Version, "")));
             }
         }
         catch (Exception ex)
@@ -525,6 +527,7 @@ public partial class LoaderSelectView : UserControl
         }
 
         txtStatus.Text = "已加入任务管理";
+        Notifications.Info("已加入安装任务");
         RequestBack?.Invoke(this, EventArgs.Empty);
     }
 

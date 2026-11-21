@@ -261,23 +261,19 @@ void show_menu()
     const int h = scale(88);
     int x = pt.x - w + scale(8);
     int y = pt.y - h - scale(8);
+
+    // 托盘图标通常在屏幕右下角：菜单固定贴住当前显示器工作区的右下角，
+    // 不再跟着鼠标漂移，也不会盖住任务栏。
     HMONITOR monitor = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
     MONITORINFO mi{};
     mi.cbSize = sizeof(mi);
     if (GetMonitorInfoW(monitor, &mi)) {
         const RECT& wa = mi.rcWork;
-        if (x + w > wa.right) {
-            x = wa.right - w;
-        }
-        if (y + h > wa.bottom) {
-            y = wa.bottom - h;
-        }
-        if (x < wa.left) {
-            x = wa.left;
-        }
-        if (y < wa.top) {
-            y = wa.top;
-        }
+        const int edge = scale(12);
+        x = wa.right - w - edge;
+        y = wa.bottom - h - edge;
+        if (x < wa.left + edge) x = wa.left + edge;
+        if (y < wa.top + edge) y = wa.top + edge;
     }
     g_hover = 0;
     g_menu_hwnd = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, L"WpfhwTrayMenu", L"", WS_POPUP,

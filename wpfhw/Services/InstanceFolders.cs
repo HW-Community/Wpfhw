@@ -31,7 +31,7 @@ public static class InstanceFolders
         }
     }
 
-    /// <summary>该类内容在实例里的固定目录；null 表示需要用户自己选（数据包要放进某个存档）。</summary>
+    /// <summary>该类内容在实例里的固定目录；没有固定目录的类型返回 null。</summary>
     public static string? FolderFor(string projectType, string? gameDir)
     {
         if (string.IsNullOrWhiteSpace(gameDir)) return null;
@@ -39,6 +39,7 @@ public static class InstanceFolders
         {
             Mods => Path.Combine(gameDir, Mods),
             ResourcePacks => Path.Combine(gameDir, ResourcePacks),
+            Datapacks => Path.Combine(gameDir, Datapacks),
             ShaderPacks => Path.Combine(gameDir, ShaderPacks),
             _ => null
         };

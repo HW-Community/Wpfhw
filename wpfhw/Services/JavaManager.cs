@@ -66,11 +66,19 @@ public static class JavaManager
             .ToList();
     }
 
-    /// <summary>包含该主版本的最低运行时就满足要求；没有则返回 null。</summary>
+    /// <summary>
+    /// 优先精确匹配主版本；没有时允许高 4 个主版本以内（例如 1.20.1 用 Java 21），
+    /// 但不拿 Java 25 这类过新的运行时去跑旧版 Forge。
+    /// </summary>
     public static JavaRuntime? FindMatching(int major)
     {
-        if (major <= 0) return Detect().FirstOrDefault();
-        return Detect().FirstOrDefault(r => r.Major >= major);
+        var all = Detect();
+        if (major <= 0) return all.FirstOrDefault();
+
+        return all.FirstOrDefault(r => r.Major == major)
+               ?? all.Where(r => r.Major > major && r.Major <= major + 4)
+                   .OrderBy(r => r.Major)
+                   .FirstOrDefault();
     }
 
     /// <summary>指定的 javaw.exe 是否可用（用于实例覆盖设置）。</summary>
@@ -236,15 +244,40 @@ public static class JavaManager
                                                         CancellationToken ct)
     {
         progress?.Report(new InstallProgress($"正在查找 Java {mainVersion} 运行时...", 0));
-        string api = $"https://api.adoptium.net/v3/assets/latest/{mainVersion}/hotspot" +
-                     "?architecture=x64&image_type=jdk&os=windows&vendor=eclipse";
-        string json = await AppServices.Http.GetStringAsync(api, ct);
 
         string? url = null;
         long size = 0;
         string name = "";
-        using (var doc = JsonDocument.Parse(json))
+
+        // 优先从清华 TUNA 的 Adoptium 镜像取最新的 x64 Windows JDK。
+        try
         {
+            string mirror = $"https://mirrors.tuna.tsinghua.edu.cn/Adoptium/{mainVersion}/jdk/x64/windows/";
+            string html = await AppServices.Http.GetStringAsync(mirror, ct);
+            var matches = Regex.Matches(html,
+                $@"OpenJDK{mainVersion}U-jdk_x64_windows_hotspot_[0-9A-Za-z._]+\.zip");
+            var files = matches.Select(m => m.Value).Distinct().ToList();
+            if (files.Count > 0)
+            {
+                // 目录按文件名排序，取最后一个即最新补丁。
+                name = files[^1];
+                url = mirror + name;
+                AppStorage.Log($"Java {mainVersion} mirror: {url}");
+            }
+        }
+        catch (Exception ex)
+        {
+            AppStorage.Log($"TUNA Java lookup failed: {ex.Message}");
+        }
+
+        // 镜像不可用时回退到 Adoptium 官方 API。
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            string api = $"https://api.adoptium.net/v3/assets/latest/{mainVersion}/hotspot" +
+                         "?architecture=x64&image_type=jdk&os=windows&vendor=eclipse";
+            string json = await AppServices.Http.GetStringAsync(api, ct);
+
+            using var doc = JsonDocument.Parse(json);
             foreach (var item in doc.RootElement.EnumerateArray())
             {
                 if (!item.TryGetProperty("binary", out var binary)) continue;

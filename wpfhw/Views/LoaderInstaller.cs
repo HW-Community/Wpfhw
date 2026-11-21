@@ -8,6 +8,7 @@ public static class LoaderInstaller
     public static void Start(MinecraftVersionSummary summary, string display, string loader, string version,
                              bool withFabricApi = false)
     {
+        JavaProvisioner.QueueIfMissing(JavaProvisioner.RequiredForMinecraft(summary.Id));
         var task = AppServices.Tasks.Add($"{summary.Id} · {display}", display);
         task.Report(0, "等待安装");
 
@@ -55,7 +56,7 @@ public static class LoaderInstaller
             _ => $"{summary.Id} 原版"
         };
 
-        var instance = AppServices.Instances.EnsureForProfile(name, profileId, instanceLoader);
+        var instance = AppServices.Instances.EnsureForProfile(name, profileId, instanceLoader, summary.Id);
         InstanceFolders.EnsureCore(instance.GameDir, withMods: loader is "fabric" or "forge" or "neoforge");
         task.ResultDir = instance.GameDir;
 

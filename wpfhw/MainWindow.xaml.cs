@@ -22,6 +22,7 @@ public partial class MainWindow : Window
     private bool _isClosing;
     private DropShadowEffect? _windowShadow;
     private FrameworkElement? _subPage;
+    private int _toastToken;
 
     public MainWindow()
     {
@@ -51,6 +52,9 @@ public partial class MainWindow : Window
         AppServices.OpenTasks = () => ShowSubPage(pageTasks);
         AppServices.OpenInstanceSettings = (instance, editable) => ShowInstanceSettings(instance);
         AppServices.GoDownload = tag => SwitchToDownload(tag);
+
+        Notifications.NoticeRequested += (_, notice) =>
+            Dispatcher.BeginInvoke(() => ShowToast(notice));
 
         pageInstances.BackRequested += (_, _) => CloseSubPage();
         pageTasks.BackRequested += (_, _) => CloseSubPage();
@@ -127,6 +131,39 @@ private void SaveSettings()
                 (pageLaunch as INavPage)?.OnNavigatedTo();
         };
         guard.Start();
+    }
+
+    private async void ShowToast(NoticeMessage notice)
+    {
+        if (string.IsNullOrWhiteSpace(notice.Text)) return;
+
+        int token = ++_toastToken;
+        txtToast.Text = notice.Text;
+        toastAccent.Background = notice.Kind == NoticeKind.Warning
+            ? new SolidColorBrush(Color.FromRgb(0x8B, 0x2E, 0x3F))
+            : (Brush)FindResource("ThemeAccent");
+        toastHost.Visibility = Visibility.Visible;
+        toastHost.BeginAnimation(OpacityProperty, null);
+        toastShift.BeginAnimation(TranslateTransform.YProperty, null);
+        toastHost.Opacity = 0;
+        toastShift.Y = -8;
+
+        var ease = NavMotion.Ease;
+        toastHost.BeginAnimation(OpacityProperty,
+            new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)) { EasingFunction = ease });
+        toastShift.BeginAnimation(TranslateTransform.YProperty,
+            new DoubleAnimation(-8, 0, TimeSpan.FromMilliseconds(220)) { EasingFunction = ease });
+
+        await Task.Delay(2600);
+        if (token != _toastToken) return;
+
+        toastHost.BeginAnimation(OpacityProperty,
+            new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(180)));
+        await Task.Delay(190);
+        if (token != _toastToken) return;
+
+        toastHost.Visibility = Visibility.Collapsed;
+        toastHost.Opacity = 0;
     }
 
     private void ShowWindowWithoutAnimation()

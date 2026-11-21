@@ -155,6 +155,7 @@ public partial class InstancePickerView : UserControl, INavPage
 
         if (added == 0) return;
         txtStatus.Text = $"已把 {added} 个整合包交给任务管理，安装完成后会出现在这里";
+        Notifications.Info($"已导入 {added} 个整合包，正在后台安装");
         AppServices.Tasks.SignalAttention();
     }
 

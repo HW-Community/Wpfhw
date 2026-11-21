@@ -384,14 +384,14 @@
                                  Style="{StaticResource ModernTextBox}"
                                  IsReadOnly="True"
                                  Margin="0 0 10 0"/>
-                        <Button Content="更改位置"
+                        <Button Content="选择位置"
                                 Style="{StaticResource SecondaryButton}"
                                 Click="BtnBrowseDownloadPath_Click"/>
                     </StackPanel>
                 </StackPanel>
             </Border>
 
-            <Button Grid.Row="4" Content="开始下载"
+            <Button Grid.Row="4" x:Name="btnStartDownload" Content="开始下载"
                     Style="{StaticResource PrimaryButton}"
                     Height="48" Width="200"
                     HorizontalAlignment="Left"

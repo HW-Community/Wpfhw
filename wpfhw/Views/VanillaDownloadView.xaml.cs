@@ -150,6 +150,7 @@ public partial class VanillaDownloadView : UserControl
     /// <summary>纯原版安装：进任务管理，装完建一个实例。</summary>
     public static void InstallVanilla(MinecraftVersionSummary summary)
     {
+        JavaProvisioner.QueueIfMissing(JavaProvisioner.RequiredForMinecraft(summary.Id));
         var task = AppServices.Tasks.Add(summary.Id, "原版");
         var work = AppServices.Downloads.RunTask(task, ct =>
         {

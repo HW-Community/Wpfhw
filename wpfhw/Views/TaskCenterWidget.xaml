@@ -3,137 +3,20 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Visibility="Collapsed"
              FontFamily="Segoe UI, Microsoft YaHei UI, Microsoft YaHei">
-    <Grid x:Name="root" MouseEnter="Root_MouseEnter">
-        <Border x:Name="panelDismissLayer"
-                Background="#01000000"
-                Visibility="Collapsed"
-                MouseLeftButtonDown="DismissLayer_Click"/>
-
-        <Border x:Name="panelCard" MouseEnter="PanelCard_MouseEnter"
-                Width="400" MaxHeight="440"
-                HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                Margin="0 0 24 168" Padding="16"
-                Background="{DynamicResource ThemeCardBackground}"
-                BorderBrush="{DynamicResource ThemeBorder}"
-                BorderThickness="1" CornerRadius="18"
-                Visibility="Collapsed" Opacity="0"
-                RenderTransformOrigin="1,1">
-            <Border.RenderTransform>
-                <TransformGroup>
-                    <TranslateTransform x:Name="panelTranslate" Y="10"/>
-                    <ScaleTransform x:Name="panelScale" ScaleX="0.96" ScaleY="0.96"/>
-                </TransformGroup>
-            </Border.RenderTransform>
-            <Border.Effect>
-                <DropShadowEffect ShadowDepth="4" BlurRadius="24" Opacity="0.20"
-                                  Direction="270" Color="#000000"/>
-            </Border.Effect>
-
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="*"/>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
-
-                <Grid Grid.Row="0">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="任务管理" FontSize="16" FontWeight="Bold"
-                                   Foreground="{DynamicResource ThemePrimaryText}"/>
-                        <TextBlock x:Name="txtTaskSummary" FontSize="11"
-                                   Foreground="{DynamicResource ThemeTertiaryText}"
-                                   VerticalAlignment="Center" Margin="8 2 0 0"/>
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
-                                VerticalAlignment="Center">
-                        <Button Content="清空已完成" Style="{StaticResource LinkButton}"
-                                Padding="8 4" FontSize="11"
-                                Click="ClearFinished_Click"/>
-                        <Button Content="全部取消" Style="{StaticResource LinkButton}"
-                                Padding="8 4" FontSize="11"
-                                Click="CancelAll_Click"/>
-                    </StackPanel>
-                </Grid>
-
-                <Grid Grid.Row="1" Margin="0 12 0 0">
-                    <ScrollViewer MaxHeight="280" VerticalScrollBarVisibility="Auto"
-                                  HorizontalScrollBarVisibility="Disabled">
-                        <ItemsControl x:Name="lstTasks">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Border Background="{DynamicResource ThemeCardAltBackground}"
-                                            CornerRadius="12" Padding="12" Margin="0 0 0 8">
-                                        <Grid>
-                                            <Grid.RowDefinitions>
-                                                <RowDefinition Height="Auto"/>
-                                                <RowDefinition Height="Auto"/>
-                                                <RowDefinition Height="Auto"/>
-                                            </Grid.RowDefinitions>
-                                            <Grid Grid.Row="0">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*"/>
-                                                    <ColumnDefinition Width="Auto"/>
-                                                </Grid.ColumnDefinitions>
-                                                <StackPanel>
-                                                    <TextBlock Text="{Binding Name}" FontSize="13"
-                                                               FontWeight="SemiBold"
-                                                               Foreground="{DynamicResource ThemePrimaryText}"
-                                                               TextTrimming="CharacterEllipsis"/>
-                                                    <StackPanel Orientation="Horizontal" Margin="0 4 0 0">
-                                                        <Border Background="{DynamicResource ThemeAccentSoft}"
-                                                                CornerRadius="8" Padding="6 1">
-                                                            <TextBlock Text="{Binding Kind}" FontSize="10"
-                                                                       Foreground="{DynamicResource ThemeAccent}"/>
-                                                        </Border>
-                                                        <TextBlock Text="{Binding StatusText}" FontSize="11"
-                                                                   Foreground="{DynamicResource ThemeTertiaryText}"
-                                                                   VerticalAlignment="Center" Margin="8 0 0 0"/>
-                                                    </StackPanel>
-                                                    <TextBlock Text="{Binding Detail}" FontSize="11"
-                                                               Foreground="{DynamicResource ThemeSecondaryText}"
-                                                               Margin="0 4 0 0"
-                                                               TextTrimming="CharacterEllipsis"/>
-                                                </StackPanel>
-                                                <StackPanel Grid.Column="1" Margin="8 0 0 0">
-                                                    <TextBlock Text="{Binding PercentText}"
-                                                               FontSize="11" FontWeight="SemiBold"
-                                                               HorizontalAlignment="Right"
-                                                               Foreground="{DynamicResource ThemeAccent}"/>
-                                                    <TextBlock Text="{Binding ElapsedText}"
-                                                               FontSize="10" Margin="0 2 0 0"
-                                                               HorizontalAlignment="Right"
-                                                               Foreground="{DynamicResource ThemeTertiaryText}"/>
-                                                </StackPanel>
-                                            </Grid>
-                                            <ProgressBar Grid.Row="1"
-                                                         Value="{Binding Percent, Mode=OneWay}"
-                                                         Style="{StaticResource TaskProgressBar}"
-                                                         Margin="0 10 0 0"/>
-                                            <Button Grid.Row="2" Content="取消"
-                                                    Style="{StaticResource LinkButton}"
-                                                    Padding="6 2" FontSize="10"
-                                                    HorizontalAlignment="Right"
-                                                    Margin="0 4 0 -4"
-                                                    Tag="{Binding}" Click="CancelOne_Click"
-                                                    Visibility="{Binding CanCancel, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-                                        </Grid>
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </ScrollViewer>
-                    <TextBlock x:Name="txtEmpty" Text="暂无任务" FontSize="12"
-                               Foreground="{DynamicResource ThemeTertiaryText}"
-                               HorizontalAlignment="Center" VerticalAlignment="Center"
-                               Visibility="Collapsed"/>
-                </Grid>
-
-                <TextBlock Grid.Row="2" Text="任务在后台并行执行，可随时切回其他页面"
-                           FontSize="10" Foreground="{DynamicResource ThemeTertiaryText}"
-                           Margin="0 10 0 0"/>
-            </Grid>
-        </Border>
-
-    </Grid>
+    <!-- 右下角的任务入口，点击进入完整的“任务管理”页面 -->
+    <Button x:Name="btnTasks" Height="46" Padding="16 0"
+            HorizontalAlignment="Right" VerticalAlignment="Bottom"
+            Margin="0 0 26 80"
+            Style="{StaticResource SecondaryButton}"
+            ToolTip="打开任务管理"
+            Click="OpenTasks_Click">
+        <StackPanel Orientation="Horizontal">
+            <Ellipse x:Name="statusDot" Width="8" Height="8"
+                     VerticalAlignment="Center"/>
+            <TextBlock x:Name="txtTaskCount" FontSize="13" FontWeight="SemiBold"
+                       Margin="8 0 0 0"
+                       Foreground="{DynamicResource ThemePrimaryText}"
+                       VerticalAlignment="Center"/>
+        </StackPanel>
+    </Button>
 </UserControl>

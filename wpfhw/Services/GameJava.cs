@@ -10,12 +10,12 @@ public static class GameJava
     {
         int required = version.JavaVersion?.MajorVersion ?? 0;
 
-        // 实例/全局里手动指定的 Java 优先，但版本不够用时回退到自动匹配。
+        // 实例/全局里手动指定的 Java 优先；版本太旧或太新都回退到自动匹配。
         foreach (string? configured in new[] { instance.JavaPath, AppServices.Settings.JavaPath })
         {
             if (string.IsNullOrWhiteSpace(configured)) continue;
             var runtime = JavaManager.Inspect(configured);
-            if (runtime != null && (required <= 0 || runtime.Major >= required))
+            if (runtime != null && IsCompatible(runtime.Major, required))
                 return runtime;
         }
 
@@ -28,4 +28,7 @@ public static class GameJava
         var bridge = new Progress<InstallProgress>(p => progress?.Report(p.Message));
         return await JavaManager.EnsureAsync(required, bridge, ct);
     }
+
+    private static bool IsCompatible(int actual, int required)
+        => required <= 0 || (actual >= required && actual <= required + 4);
 }
