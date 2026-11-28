@@ -180,9 +180,20 @@ private void SaveSettings()
     {
         if (_isClosing) return;
 
+        // 托盘“退出”已经置位：不再拦截，让窗口真正关闭，Closed 里做清理。
+        if (App.IsExitRequested) return;
+
         e.Cancel = true;
         _isClosing = true;
         SaveSettings();
+
+        // 托盘启用时关闭窗口只隐藏，保留窗口实例与后台任务，进程继续驻留。
+        if (App.ShouldHideMainWindowOnClose)
+        {
+            await HideToTrayAsync();
+            _isClosing = false;
+            return;
+        }
 
         try
         {
@@ -204,6 +215,77 @@ private void SaveSettings()
         }
 
         Close();
+    }
+
+    /// <summary>
+    /// 关闭主窗口时隐藏到托盘：播放退出动画后隐藏窗口，但不关闭窗口、不结束进程，
+    /// 因此后台下载/任务不会被取消。
+    /// </summary>
+    private async Task HideToTrayAsync()
+    {
+        try
+        {
+            windowChrome.Effect = null;
+            var board = (Storyboard)FindResource("WindowExit");
+            var tcs = new TaskCompletionSource();
+            EventHandler? handler = null;
+            handler = (_, _) =>
+            {
+                board.Completed -= handler;
+                tcs.TrySetResult();
+            };
+            board.Completed += handler;
+            board.Begin(this, true);
+            await Task.WhenAny(tcs.Task, Task.Delay(400));
+        }
+        catch
+        {
+        }
+
+        // 动画期间如果已经点了托盘“退出”，交给关闭流程处理，不要再隐藏。
+        if (App.IsExitRequested) return;
+
+        try
+        {
+            // 退出动画把透明度/缩放压到 0，隐藏前先复位，下次显示才不会透明或缩小。
+            ShowWindowWithoutAnimation();
+            windowChrome.Effect = _windowShadow;
+            Hide();
+            AppStorage.Log("window: hidden to tray");
+        }
+        catch (InvalidOperationException)
+        {
+            // 窗口已被关闭，忽略。
+        }
+    }
+
+    /// <summary>
+    /// 从托盘恢复主窗口：直接显示已存在的窗口并恢复正常状态，不重建窗口、不重走 Splash/服务初始化。
+    /// </summary>
+    internal void ShowFromTray()
+    {
+        if (App.IsExitRequested) return;
+
+        try
+        {
+            ShowInTaskbar = true;
+            WindowState = WindowState.Normal;
+
+            // 先复位退出动画留下的透明度/缩放，避免显示后看不见。
+            ShowWindowWithoutAnimation();
+            windowChrome.Effect = _windowShadow;
+
+            Show();
+            Activate();
+            Topmost = true;
+            Topmost = false;
+            Focus();
+            AppStorage.Log("window: restored from tray");
+        }
+        catch (Exception ex)
+        {
+            AppStorage.Log($"window: restore from tray failed: {ex}");
+        }
     }
 
     #region 一级页面

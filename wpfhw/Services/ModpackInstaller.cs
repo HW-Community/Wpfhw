@@ -379,7 +379,7 @@ public sealed class ModpackInstaller
         if (!looksLikePack)
             throw new InvalidOperationException("无法识别这个整合包，里面既没有整合包清单，也没有 mods 或 config 文件夹");
 
-        string mcVersion = DetectVersion(source);
+        string mcVersion = DetectVersion(source) ?? "";
         if (string.IsNullOrWhiteSpace(mcVersion))
         {
             mcVersion = AppServices.Versions.GetInstalledVersionIds()

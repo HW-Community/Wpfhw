@@ -44,9 +44,11 @@ public sealed partial class MinecraftVersionService
                 Math.Max(1, size / 1_000_000.0), "客户端", () => { }));
         }
 
+        // 旧版本会有重复的 natives-only 库条目，按目标路径去重，避免并发写同一个文件。
+        var seenTargets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var library in version.Libraries.Where(l => MinecraftRules.IsAllowed(l.Rules)))
         {
-            AddLibraryJob(jobs, library, BmclapiMaven, "依赖库");
+            AddLibraryJob(jobs, library, BmclapiMaven, "依赖库", seenTargets);
         }
 
         if (version.Logging?.Client?.File is { Url: not null, Id: not null } logFile &&
@@ -90,9 +92,12 @@ public sealed partial class MinecraftVersionService
     }
 
     private void AddLibraryJob(List<InstallJob> jobs, MinecraftLibrary library,
-                               string mavenMirror, string category)
+                               string mavenMirror, string category, HashSet<string> seenTargets)
     {
-        string? artifactPath = library.ArtifactPath;
+        // 有 downloads 但 artifact 为空的库只有 natives 分类包，
+        // 不能按 Maven 路径去猜一个并不存在的主 jar（1.0 的 jinput-platform 就是这种）。
+        bool hasDeclaredArtifact = library.Downloads == null || library.Downloads.Artifact != null;
+        string? artifactPath = hasDeclaredArtifact ? library.ArtifactPath : null;
         string? artifactUrl = library.Downloads?.Artifact?.Url;
         if (artifactPath != null)
         {
@@ -106,10 +111,13 @@ public sealed partial class MinecraftVersionService
             string dest = Path.Combine(LibrariesRoot,
                 artifactPath.Replace('/', Path.DirectorySeparatorChar));
             long size = library.Downloads?.Artifact?.Size ?? 0;
-            jobs.Add(new InstallJob(
-                Mirrors(artifactUrl, mavenMirror + artifactPath),
-                dest, size, library.Downloads?.Artifact?.Sha1,
-                Math.Max(0.35, size / 1_000_000.0), category, () => { }));
+            if (seenTargets.Add(dest))
+            {
+                jobs.Add(new InstallJob(
+                    Mirrors(artifactUrl, mavenMirror + artifactPath),
+                    dest, size, library.Downloads?.Artifact?.Sha1,
+                    Math.Max(0.35, size / 1_000_000.0), category, () => { }));
+            }
         }
 
         string? nativeKey = MinecraftRules.NativeClassifier(library);
@@ -122,10 +130,13 @@ public sealed partial class MinecraftVersionService
             {
                 string dest = Path.Combine(LibrariesRoot,
                     nativePath.Replace('/', Path.DirectorySeparatorChar));
-                jobs.Add(new InstallJob(
-                    Mirrors(nativeUrl, mavenMirror + nativePath),
-                    dest, native.Size, native.Sha1,
-                    Math.Max(0.35, native.Size / 1_000_000.0), category, () => { }));
+                if (seenTargets.Add(dest))
+                {
+                    jobs.Add(new InstallJob(
+                        Mirrors(nativeUrl, mavenMirror + nativePath),
+                        dest, native.Size, native.Sha1,
+                        Math.Max(0.35, native.Size / 1_000_000.0), category, () => { }));
+                }
             }
         }
     }

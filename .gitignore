@@ -1,8 +1,6 @@
 # 子文件夹内编译目录
 wpfhw/bin/
 wpfhw/obj/
-native/bin/
-native/obj/
 
 # 发布产物
 dist/
@@ -24,5 +22,3 @@ Thumbs.db
 
 # 运行时数据（设置、图片缓存）
 .wpfhw/.uploads/
-
-native/tray/logo.ico

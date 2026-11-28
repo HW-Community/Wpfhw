@@ -381,7 +381,8 @@ public partial class InstanceSettingsView : UserControl, INavPage
             var file = version.Value.File;
             string dir = item.Dir;
             await AppServices.Downloads.DownloadFileAsync(new[] { file.Url }, dir, file.FileName,
-                0, overwrite: true, duplicateSuffix: false, progress: null, CancellationToken.None);
+                file.Size, overwrite: true, duplicateSuffix: false, progress: null,
+                CancellationToken.None, file.Sha1);
 
             try { File.Delete(item.File.FullName); } catch { }
             item.LatestVersion = version.Value.Number;

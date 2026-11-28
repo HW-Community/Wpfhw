@@ -1,6 +1,9 @@
+using System.Buffers;
 using System.Diagnostics;
 using System.IO;
+using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 
 namespace wpfhw.Services;
 
@@ -10,7 +13,9 @@ public sealed record DownloadRequest(
     string SaveDir,
     bool OverwriteExisting,
     bool OpenFolderAfterDownload,
-    string Kind = "下载");
+    string Kind = "下载",
+    long ExpectedSize = -1,
+    string? Sha1 = null);
 
 /// <summary>
 /// 文件下载引擎：统一管理连接并发、内容源回退（BMCLAPI ↔ 官方）、临时文件与重试。
@@ -76,11 +81,12 @@ public sealed class DownloadService
                 new[] { request.FileUrl },
                 request.SaveDir,
                 DownloadIO.SanitizeFileName(request.FileName),
-                expectedSize: -1,
+                expectedSize: request.ExpectedSize,
                 overwrite: request.OverwriteExisting,
                 duplicateSuffix: true,
                 progress,
-                ct).ConfigureAwait(false);
+                ct,
+                request.Sha1).ConfigureAwait(false);
 
             task.ResultDir = Path.GetDirectoryName(path);
             if (request.OpenFolderAfterDownload)
@@ -179,7 +185,11 @@ public sealed class DownloadService
                     string temp = partPath(path, url);
                     await TransferAsync(url, temp, expectedSize, ct).ConfigureAwait(false);
                     if (!IsReady(temp, expectedSize, sha1))
+                    {
+                        // 校验失败的分片不能留给下一次重试，否则会一直复用坏数据。
+                        DeletePartFiles(temp);
                         throw new IOException("文件校验失败");
+                    }
 
                     if (File.Exists(path)) File.Delete(path);
                     File.Move(temp, path, overwrite: true);
@@ -213,7 +223,8 @@ public sealed class DownloadService
         bool overwrite,
         bool duplicateSuffix,
         IProgress<InstallProgress>? progress,
-        CancellationToken ct)
+        CancellationToken ct,
+        string? sha1 = null)
     {
         Directory.CreateDirectory(saveDir);
         string temp = Path.Combine(saveDir, $".{Guid.NewGuid():N}.part");
@@ -235,13 +246,15 @@ public sealed class DownloadService
                 {
                     last = ex;
                     AppStorage.Log($"Download failed ({url}): {ex.Message}");
-                    try { if (File.Exists(temp)) File.Delete(temp); }
-                    catch { }
+                    DeletePartFiles(temp);
                 }
             }
 
             if (!File.Exists(temp))
                 throw new IOException($"下载失败：{last?.Message ?? "没有可用的下载源"}");
+
+            if (!IsReady(temp, expectedSize, sha1))
+                throw new IOException($"下载文件校验失败：{fileName}");
 
             return duplicateSuffix
                 ? DownloadIO.CommitDownloadedFile(temp, saveDir, fileName, overwrite)
@@ -249,8 +262,7 @@ public sealed class DownloadService
         }
         catch
         {
-            try { if (File.Exists(temp)) File.Delete(temp); }
-            catch { }
+            DeletePartFiles(temp);
             throw;
         }
     }
@@ -263,8 +275,8 @@ public sealed class DownloadService
             long length = new FileInfo(path).Length;
             if (expectedSize > 0 && length != expectedSize) return false;
             if (expectedSize <= 0 && length <= 0) return false;
-            if (!string.IsNullOrWhiteSpace(sha1) && length > 0 &&
-                expectedSize > 0 && !Sha1Matches(path, sha1))
+            // 只要提供了 SHA-1 就必须校验，不能因为大小未知就跳过完整性检查。
+            if (!string.IsNullOrWhiteSpace(sha1) && !Sha1Matches(path, sha1))
                 return false;
             return true;
         }
@@ -288,6 +300,12 @@ public sealed class DownloadService
         }
     }
 
+    private const long SegmentThreshold = 4 * 1024 * 1024;
+    private const int MaxSegmentWorkers = 8;
+    private const long MinSegmentSize = 1024 * 1024;
+    private const long MaxSegmentSize = 8 * 1024 * 1024;
+    private const int StreamBuffer = 1024 * 1024;
+
     private async Task TransferAsync(string url, string temp, long expectedSize,
                                      IProgress<InstallProgress>? progress, CancellationToken ct)
     {
@@ -298,9 +316,30 @@ public sealed class DownloadService
             if (existing >= expectedSize) existing = 0;
         }
 
+        // 大文件优先多连接分段下载；服务器不支持 Range 时自动回退到单连接。
+        if (existing == 0 && expectedSize >= SegmentThreshold && _maxConnections >= 2)
+        {
+            try
+            {
+                if (await TrySegmentedDownloadAsync(url, temp, expectedSize, progress, ct)
+                        .ConfigureAwait(false))
+                    return;
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                AppStorage.Log($"Segmented download failed ({url}): {ex.Message}");
+                DeletePartFiles(temp);
+            }
+        }
+
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.AcceptEncoding.Add(new StringWithQualityHeaderValue("identity"));
         if (existing > 0)
-            request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(existing, null);
+            request.Headers.Range = new RangeHeaderValue(existing, null);
 
         await _connections.WaitAsync(ct).ConfigureAwait(false);
         try
@@ -311,7 +350,7 @@ public sealed class DownloadService
                 .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, headerCts.Token)
                 .ConfigureAwait(false);
 
-            if (existing > 0 && response.StatusCode == System.Net.HttpStatusCode.RequestedRangeNotSatisfiable)
+            if (existing > 0 && response.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable)
             {
                 // 服务端不支持断点续传：删掉旧的分片，下一轮从零开始。
                 try { File.Delete(temp); } catch { }
@@ -319,42 +358,62 @@ public sealed class DownloadService
             }
 
             response.EnsureSuccessStatusCode();
-            bool resumed = existing > 0 &&
-                           response.StatusCode == System.Net.HttpStatusCode.PartialContent;
-
-            long total = (response.Content.Headers.ContentLength ?? -1) + (resumed ? existing : 0);
-            long received = resumed ? existing : 0;
-            byte[] buffer = new byte[81920];
-
-            headerCts.CancelAfter(Timeout.InfiniteTimeSpan);
-            using var remote = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-            using var local = new FileStream(
-                temp,
-                resumed ? FileMode.Append : FileMode.Create,
-                FileAccess.Write,
-                FileShare.None,
-                buffer.Length,
-                FileOptions.Asynchronous | FileOptions.SequentialScan);
-
-            var clock = Stopwatch.StartNew();
-            double lastPercent = -1;
-            int read;
-            while ((read = await remote.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
+            bool resumed = existing > 0 && response.StatusCode == HttpStatusCode.PartialContent;
+            if (resumed)
             {
-                await local.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
-                received += read;
-
-                if (total > 0)
+                var range = response.Content.Headers.ContentRange;
+                if (range?.From != existing)
                 {
-                    double percent = received * 100.0 / total;
-                    if (progress != null && (percent - lastPercent >= 1 || clock.ElapsedMilliseconds >= 250))
+                    try { File.Delete(temp); } catch { }
+                    throw new IOException("服务器返回的续传位置不正确，重新下载");
+                }
+            }
+
+            long total = expectedSize > 0
+                ? expectedSize
+                : (response.Content.Headers.ContentLength ?? -1) + (resumed ? existing : 0);
+            long received = resumed ? existing : 0;
+            byte[] buffer = ArrayPool<byte>.Shared.Rent(StreamBuffer);
+
+            try
+            {
+                headerCts.CancelAfter(Timeout.InfiniteTimeSpan);
+                using var remote = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+                using var local = new FileStream(
+                    temp,
+                    resumed ? FileMode.Append : FileMode.Create,
+                    FileAccess.Write,
+                    FileShare.None,
+                    buffer.Length,
+                    FileOptions.Asynchronous | FileOptions.SequentialScan);
+
+                var clock = Stopwatch.StartNew();
+                double lastPercent = -1;
+                int read;
+                while ((read = await remote.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
+                {
+                    await local.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
+                    received += read;
+
+                    if (total > 0)
                     {
-                        lastPercent = percent;
-                        clock.Restart();
-                        progress.Report(new InstallProgress("下载中...", percent));
+                        double percent = received * 100.0 / total;
+                        if (progress != null && (percent - lastPercent >= 1 || clock.ElapsedMilliseconds >= 250))
+                        {
+                            lastPercent = percent;
+                            clock.Restart();
+                            progress.Report(new InstallProgress("下载中...", percent));
+                        }
                     }
                 }
             }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(buffer);
+            }
+
+            if (expectedSize > 0 && received != expectedSize)
+                throw new IOException($"文件大小不符（应为 {expectedSize} 字节，实际 {received} 字节）");
         }
         finally
         {
@@ -362,8 +421,223 @@ public sealed class DownloadService
         }
     }
 
+    /// <summary>探测服务器是否支持 Range，并用多个连接并行下载大文件。</summary>
+    private async Task<bool> TrySegmentedDownloadAsync(string url, string temp, long total,
+        IProgress<InstallProgress>? progress, CancellationToken ct)
+    {
+        if (!await ProbeRangeAsync(url, total, ct).ConfigureAwait(false))
+            return false;
+
+        int workers = Math.Clamp(_maxConnections, 2, MaxSegmentWorkers);
+        long chunkSize = Math.Clamp(total / (workers * 2L), MinSegmentSize, MaxSegmentSize);
+        int count = (int)((total + chunkSize - 1) / chunkSize);
+        string[] parts = new string[count];
+        long received = 0;
+
+        for (int i = 0; i < count; i++)
+        {
+            long start = i * chunkSize;
+            long end = Math.Min(total, start + chunkSize) - 1;
+            parts[i] = $"{temp}.{i}.seg";
+            if (new FileInfo(parts[i]).Exists &&
+                new FileInfo(parts[i]).Length == end - start + 1)
+                received += end - start + 1;
+        }
+
+        var clock = Stopwatch.StartNew();
+        double lastPercent = -1;
+        object reportLock = new();
+
+        void Report()
+        {
+            if (progress == null) return;
+            lock (reportLock)
+            {
+                double percent = received * 100.0 / total;
+                if (percent - lastPercent < 1 && clock.ElapsedMilliseconds < 250) return;
+                lastPercent = percent;
+                clock.Restart();
+                progress.Report(new InstallProgress("下载中...", percent));
+            }
+        }
+
+        await Parallel.ForEachAsync(Enumerable.Range(0, count),
+            new ParallelOptions { MaxDegreeOfParallelism = workers, CancellationToken = ct },
+            async (i, token) =>
+            {
+                long start = i * chunkSize;
+                long end = Math.Min(total, start + chunkSize) - 1;
+                long length = end - start + 1;
+                var info = new FileInfo(parts[i]);
+                if (info.Exists && info.Length == length) return;
+
+                for (int attempt = 0; ; attempt++)
+                {
+                    try
+                    {
+                        await DownloadSegmentAsync(url, start, end, parts[i], token)
+                            .ConfigureAwait(false);
+                        break;
+                    }
+                    catch (OperationCanceledException) when (token.IsCancellationRequested)
+                    {
+                        throw;
+                    }
+                    catch when (attempt < 2)
+                    {
+                        await Task.Delay(200 * (attempt + 1), token).ConfigureAwait(false);
+                    }
+                }
+
+                Interlocked.Add(ref received, length);
+                Report();
+            }).ConfigureAwait(false);
+
+        // 所有分段落盘后再合并，任何一段失败都不会生成看似完整的临时文件。
+        using (var output = new FileStream(temp, FileMode.Create, FileAccess.Write,
+                   FileShare.None, StreamBuffer, FileOptions.Asynchronous | FileOptions.SequentialScan))
+        {
+            foreach (string part in parts)
+            {
+                ct.ThrowIfCancellationRequested();
+                using var input = new FileStream(part, FileMode.Open, FileAccess.Read,
+                    FileShare.Read, StreamBuffer, FileOptions.Asynchronous | FileOptions.SequentialScan);
+                await input.CopyToAsync(output, StreamBuffer, ct).ConfigureAwait(false);
+            }
+
+            await output.FlushAsync(ct).ConfigureAwait(false);
+        }
+
+        if (new FileInfo(temp).Length != total)
+            throw new IOException("分段合并后文件大小不符");
+
+        foreach (string part in parts)
+        {
+            try { File.Delete(part); } catch { }
+        }
+
+        progress?.Report(new InstallProgress("下载中...", 100));
+        return true;
+    }
+
+    private async Task<bool> ProbeRangeAsync(string url, long total, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.Range = new RangeHeaderValue(0, 0);
+        request.Headers.AcceptEncoding.Add(new StringWithQualityHeaderValue("identity"));
+
+        await _connections.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            cts.CancelAfter(TimeSpan.FromSeconds(30));
+            using var response = await _http
+                .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cts.Token)
+                .ConfigureAwait(false);
+
+            if (response.StatusCode != HttpStatusCode.PartialContent) return false;
+            var range = response.Content.Headers.ContentRange;
+            return range?.From == 0 && range.To == 0 && range.Length == total;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            return false;
+        }
+        finally
+        {
+            _connections.Release();
+        }
+    }
+
+    private async Task DownloadSegmentAsync(string url, long start, long end, string dest,
+        CancellationToken ct)
+    {
+        long length = end - start + 1;
+        string tmp = dest + ".tmp";
+        try
+        {
+            await _connections.WaitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get, url);
+                request.Headers.Range = new RangeHeaderValue(start, end);
+                request.Headers.AcceptEncoding.Add(new StringWithQualityHeaderValue("identity"));
+
+                using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                cts.CancelAfter(TimeSpan.FromSeconds(60));
+                using var response = await _http
+                    .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cts.Token)
+                    .ConfigureAwait(false);
+
+                if (response.StatusCode != HttpStatusCode.PartialContent)
+                    throw new IOException("服务器不支持分段下载");
+                var range = response.Content.Headers.ContentRange;
+                if (range?.From != start || range.To != end)
+                    throw new IOException("服务器返回的分段范围不正确");
+
+                cts.CancelAfter(Timeout.InfiniteTimeSpan);
+                using var remote = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+                byte[] buffer = ArrayPool<byte>.Shared.Rent(256 * 1024);
+                long written = 0;
+                try
+                {
+                    using (var local = new FileStream(tmp, FileMode.Create, FileAccess.Write,
+                               FileShare.None, buffer.Length,
+                               FileOptions.Asynchronous | FileOptions.SequentialScan))
+                    {
+                        int read;
+                        while ((read = await remote.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
+                        {
+                            await local.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
+                            written += read;
+                        }
+
+                        await local.FlushAsync(ct).ConfigureAwait(false);
+                    }
+                }
+                finally
+                {
+                    ArrayPool<byte>.Shared.Return(buffer);
+                }
+
+                if (written != length)
+                    throw new IOException($"分段大小不符（应为 {length} 字节，实际 {written} 字节）");
+            }
+            finally
+            {
+                _connections.Release();
+            }
+
+            File.Move(tmp, dest, overwrite: true);
+        }
+        catch
+        {
+            try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+            throw;
+        }
+    }
+
     private async Task TransferAsync(string url, string temp, long expectedSize, CancellationToken ct)
         => await TransferAsync(url, temp, expectedSize, null, ct).ConfigureAwait(false);
+
+    private static void DeletePartFiles(string temp)
+    {
+        try { if (File.Exists(temp)) File.Delete(temp); } catch { }
+        try
+        {
+            string? dir = Path.GetDirectoryName(temp);
+            if (dir == null) return;
+            foreach (string file in Directory.EnumerateFiles(dir, Path.GetFileName(temp) + ".*"))
+            {
+                try { File.Delete(file); } catch { }
+            }
+        }
+        catch { }
+    }
 
     /// <summary>同一目标文件按 URL 生成稳定的 .part 文件，支持跨次启动续传。</summary>
     private static string partPath(string path, string url)

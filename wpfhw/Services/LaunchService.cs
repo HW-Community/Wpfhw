@@ -50,7 +50,13 @@ public sealed class LaunchService
             .Where(l => MinecraftRules.IsAllowed(l.Rules))
             .ToList();
 
-        string classpath = BuildClasspath(instance, libraries);
+        // 现代 Forge / NeoForge 的 BootstrapLauncher 自己会从 client-extra/srg 构建
+        // minecraft 模块；再把原版 jar 放进 -cp 会多出一个 _1._20._1 自动模块，
+        // 与 minecraft 模块导出同名包，直接启动失败。
+        bool modularBootstrap = version.MainClass?.Contains(
+            "bootstraplauncher", StringComparison.OrdinalIgnoreCase) == true;
+
+        string classpath = BuildClasspath(instance, libraries, includeClientJar: !modularBootstrap);
         string natives = ExtractNatives(instance, libraries);
         string gameDir = AppServices.Instances.GetGameDir(instance);
 
@@ -79,6 +85,10 @@ public sealed class LaunchService
             ["resolution_height"] = "480",
             ["user_properties"] = "{}"
         };
+
+        if (string.IsNullOrWhiteSpace(version.MainClass))
+            throw new InvalidOperationException("版本 JSON 缺少主类（MainClass），无法启动。");
+        string mainClass = version.MainClass!;
 
         var jvmArgs = new List<string>();
         int memory = instance.MemoryMb ?? _settings.MemoryMb;
@@ -117,7 +127,7 @@ public sealed class LaunchService
             _versions.AssetsRoot, gameDir, version.Type ?? "release");
 
         var allArgs = new List<string>(jvmArgs);
-        allArgs.Add(version.MainClass);
+        allArgs.Add(mainClass);
         allArgs.AddRange(gameArgs);
 
         WriteLaunchLog(gameDir, java.Path, allArgs, identity.AccessToken);
@@ -227,11 +237,15 @@ public sealed class LaunchService
             }
         };
 
-    private string BuildClasspath(GameInstance instance, List<MinecraftLibrary> libraries)
+    private string BuildClasspath(GameInstance instance, List<MinecraftLibrary> libraries,
+                                  bool includeClientJar = true)
     {
         var paths = new List<string>();
         foreach (var library in libraries)
         {
+            // 只有 natives 分类包的库没有主 jar，不能塞进 classpath。
+            if (library.Downloads is { Artifact: null }) continue;
+
             string? path = library.ArtifactPath;
             if (string.IsNullOrWhiteSpace(path)) continue;
             string full = Path.Combine(_versions.LibrariesRoot,
@@ -241,9 +255,13 @@ public sealed class LaunchService
             paths.Add(full);
         }
 
-        string clientJar = FindClientJar(instance.VersionId)
-            ?? throw new InvalidOperationException("缺少客户端 jar，请重新安装该版本");
-        paths.Add(clientJar);
+        if (includeClientJar)
+        {
+            string clientJar = FindClientJar(instance.VersionId)
+                ?? throw new InvalidOperationException("缺少客户端 jar，请重新安装该版本");
+            paths.Add(clientJar);
+        }
+
         return string.Join(';', paths);
     }
 

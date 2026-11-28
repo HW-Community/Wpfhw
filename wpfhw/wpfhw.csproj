@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
 		<OutputType>WinExe</OutputType>
@@ -6,6 +6,8 @@
 		<Nullable>enable</Nullable>
 		<ImplicitUsings>enable</ImplicitUsings>
 		<UseWPF>true</UseWPF>
+		<!-- 托盘使用主进程内的 WinForms NotifyIcon。 -->
+		<UseWindowsForms>true</UseWindowsForms>
 		<ApplicationIcon>logo.ico</ApplicationIcon>
 		<AssemblyName>Wpfhw</AssemblyName>
 		<RootNamespace>wpfhw</RootNamespace>
@@ -17,10 +19,6 @@
 		<AllowedReferenceRelatedFileExtensions>.pdb</AllowedReferenceRelatedFileExtensions>
 	</PropertyGroup>
 
-	<PropertyGroup>
-		<NativePayloadPath>$(MSBuildProjectDirectory)\..\native\bin\$(Configuration)\Wpfhw.exe</NativePayloadPath>
-	</PropertyGroup>
-
 	<ItemGroup>
 		<Resource Include="logo.png" />
 		<Content Include="logo.ico">
@@ -28,19 +26,15 @@
 		</Content>
 	</ItemGroup>
 
-	<!-- 把 native 托盘/CLI 作为程序集资源嵌入，单文件发布后仍只有一个 exe。 -->
-	<ItemGroup Condition="Exists('$(NativePayloadPath)')">
-		<EmbeddedResource Include="$(NativePayloadPath)">
-			<Link>Native\Wpfhw.exe</Link>
-			<LogicalName>wpfhw.Native.Wpfhw.exe</LogicalName>
-		</EmbeddedResource>
+	<!-- WinForms 默认会注入 System.Windows.Forms/System.Drawing 的隐式 using，
+	     它们和 WPF 的 Application/MessageBox/Color 等类型重名；托盘代码里显式 using。 -->
+	<ItemGroup>
+		<Using Remove="System.Windows.Forms" />
+		<Using Remove="System.Drawing" />
 	</ItemGroup>
+
 	<ItemGroup>
 	  <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4314.35" />
 	</ItemGroup>
-
-	<Target Name="EnsureNativePayload" BeforeTargets="Publish" Condition="!Exists('$(NativePayloadPath)')">
-		<Error Text="缺少 $(NativePayloadPath)。请先在仓库根目录运行 build.bat 构建 native 项目，再发布 WPF 项目。" />
-	</Target>
 
 </Project>

@@ -149,11 +149,10 @@ API 要求所有请求携带唯一标识的 `User-Agent` 头，格式建议为 `
 
 - Windows 10/11
 - [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)（x64）
-- Visual Studio 2022 或 2026（工作负载：使用 C++ 的桌面开发，含 Windows SDK）
 
 ### 构建步骤
 
-在仓库根目录运行 `build.bat`（`wpfhw\build.bat` 与 `native\build.bat` 都会转到根目录脚本）：
+在仓库根目录运行 `build.bat`（`wpfhw\build.bat` 会转到根目录脚本）：
 
 ```bat
 build.bat
@@ -171,11 +170,13 @@ build.bat Debug all
 
 | 形态 | 产物 | 目标机要求 |
 |------|------|-----------|
-| `self` | `dist\Release\self-contained-single\Wpfhw.exe` | 无需安装 .NET |
+| `self` | `dist\Release\self-contained\Wpfhw.exe` | 无需安装 .NET |
 | `fx-single` | `dist\Release\framework-single\Wpfhw.exe` | .NET 10 Desktop Runtime x64 |
 | `fx-full` | `dist\Release\framework-full\` | .NET 10 Desktop Runtime x64 |
 
-WPF 主程序会把 native 的托盘/CLI 组件作为资源嵌入，单文件产物仍然只有一个 exe；首次运行时释放到 `%LOCALAPPDATA%\Wpfhw\native\`。native 独立工具仍会编译到 `native\bin\Release\Wpfhw.exe`。
+`self` 与 `fx-full` 是目录形态，直接运行目录内的 `Wpfhw.exe`；`fx-single` 的主程序只有一个 exe，旁边的 `WebView2Loader.dll` 是浏览器内核加载器，必须一起保留。
+
+托盘与命令行都运行在 Wpfhw 主进程内（托盘基于 WinForms `NotifyIcon`，CLI 为进程内实现），不需要额外的 native 进程或组件。
 
 命令行用法（三种发布形态均可用）：
 

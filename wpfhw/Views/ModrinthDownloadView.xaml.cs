@@ -951,7 +951,9 @@ public partial class ModrinthDownloadView : UserControl
             saveDir,
             _settings.OverwriteExistingFiles,
             _settings.OpenFolderAfterDownload,
-            TypeLabel(projectType));
+            TypeLabel(projectType),
+            file.Size,
+            file.Sha1);
 
         _pendingDownloadFile = null;
         _pendingVersion = null;

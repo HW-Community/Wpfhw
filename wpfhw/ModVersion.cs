@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Text.Json.Serialization;
 
 namespace wpfhw;
@@ -55,4 +55,13 @@ public class ModFile
 
     [JsonPropertyName("primary")]
     public bool IsPrimary { get; set; }
+
+    [JsonPropertyName("size")]
+    public long Size { get; set; }
+
+    [JsonPropertyName("hashes")]
+    public Dictionary<string, string>? Hashes { get; set; }
+
+    public string? Sha1 =>
+        Hashes != null && Hashes.TryGetValue("sha1", out string? value) ? value : null;
 }

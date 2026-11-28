@@ -14,7 +14,6 @@ public partial class DownloadView : UserControl, INavPage
     private int _subAnimToken;
     private Button _subButton = null!;
     private bool _inLoader;
-    private string _currentTab = "vanilla";
 
     public DownloadView()
     {
