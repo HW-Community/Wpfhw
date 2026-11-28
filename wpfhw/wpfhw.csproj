@@ -6,31 +6,16 @@
 		<Nullable>enable</Nullable>
 		<ImplicitUsings>enable</ImplicitUsings>
 		<UseWPF>true</UseWPF>
-		<!-- 托盘使用主进程内的 WinForms NotifyIcon。 -->
-		<UseWindowsForms>true</UseWindowsForms>
 		<ApplicationIcon>logo.ico</ApplicationIcon>
 		<AssemblyName>Wpfhw</AssemblyName>
 		<RootNamespace>wpfhw</RootNamespace>
-		<PublishSingleFile>true</PublishSingleFile>
-		<SelfContained>true</SelfContained>
 		<RuntimeIdentifier>win-x64</RuntimeIdentifier>
-		<IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
-		<!-- 不把依赖包的 XML 文档复制到发布目录，保持单文件发布只有一个 exe。 -->
+		<!-- 发布形态由 build.bat 决定；这里不写死单文件/自包含，避免覆盖构建参数。 -->
 		<AllowedReferenceRelatedFileExtensions>.pdb</AllowedReferenceRelatedFileExtensions>
 	</PropertyGroup>
 
 	<ItemGroup>
 		<Resource Include="logo.png" />
-		<Content Include="logo.ico">
-			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-		</Content>
-	</ItemGroup>
-
-	<!-- WinForms 默认会注入 System.Windows.Forms/System.Drawing 的隐式 using，
-	     它们和 WPF 的 Application/MessageBox/Color 等类型重名；托盘代码里显式 using。 -->
-	<ItemGroup>
-		<Using Remove="System.Windows.Forms" />
-		<Using Remove="System.Drawing" />
 	</ItemGroup>
 
 	<ItemGroup>

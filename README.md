@@ -170,21 +170,11 @@ build.bat Debug all
 
 | 形态 | 产物 | 目标机要求 |
 |------|------|-----------|
-| `self` | `dist\Release\self-contained\Wpfhw.exe` | 无需安装 .NET |
+| `self` | `dist\Release\self-contained-single\Wpfhw.exe` | 无需安装 .NET |
 | `fx-single` | `dist\Release\framework-single\Wpfhw.exe` | .NET 10 Desktop Runtime x64 |
 | `fx-full` | `dist\Release\framework-full\` | .NET 10 Desktop Runtime x64 |
 
-`self` 与 `fx-full` 是目录形态，直接运行目录内的 `Wpfhw.exe`；`fx-single` 的主程序只有一个 exe，旁边的 `WebView2Loader.dll` 是浏览器内核加载器，必须一起保留。
-
-托盘与命令行都运行在 Wpfhw 主进程内（托盘基于 WinForms `NotifyIcon`，CLI 为进程内实现），不需要额外的 native 进程或组件。
-
-命令行用法（三种发布形态均可用）：
-
-```bat
-dist\Release\framework-single\Wpfhw.exe
-dist\Release\framework-single\Wpfhw.exe search sodium
-dist\Release\framework-single\Wpfhw.exe download fabric-api
-```
+`self` 与 `fx-single` 都只有一个 `Wpfhw.exe`；首次启动时会把 WebView2 的 native 加载器解压到 TEMP，TEMP 被限制时请改用 `fx-full` 目录形态。
 
 ## 参与贡献
 
