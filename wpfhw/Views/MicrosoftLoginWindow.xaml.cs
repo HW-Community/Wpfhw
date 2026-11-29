@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Input;
 using Microsoft.Web.WebView2.Core;
+using wpfhw.Services;
 
 namespace wpfhw.Views;
 
@@ -45,6 +46,7 @@ public partial class MicrosoftLoginWindow : Window
         {
             string data = Path.Combine(AppStorage.RootDirectory, "webview");
             Directory.CreateDirectory(data);
+            WebView2LoaderBootstrap.Ensure();
             var environment = await CoreWebView2Environment.CreateAsync(null, data);
             await web.EnsureCoreWebView2Async(environment);
             web.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;

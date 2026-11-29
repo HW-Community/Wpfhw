@@ -10,12 +10,23 @@
 		<AssemblyName>Wpfhw</AssemblyName>
 		<RootNamespace>wpfhw</RootNamespace>
 		<RuntimeIdentifier>win-x64</RuntimeIdentifier>
+		<StartupObject>wpfhw.Program</StartupObject>
 		<!-- 发布形态由 build.bat 决定；这里不写死单文件/自包含，避免覆盖构建参数。 -->
 		<AllowedReferenceRelatedFileExtensions>.pdb</AllowedReferenceRelatedFileExtensions>
 	</PropertyGroup>
 
 	<ItemGroup>
 		<Resource Include="logo.png" />
+		<EmbeddedResource Include="Assets\WebView2Loader.dll" LogicalName="wpfhw.Assets.WebView2Loader.dll" />
+	</ItemGroup>
+
+	<!-- 自包含单 exe 把 WPF native 库嵌进程序，启动时释放到可写目录，避免解压到 TEMP。 -->
+	<ItemGroup Condition="'$(EmbedWpfNative)' == 'true'">
+		<EmbeddedResource Include="Assets\Native\D3DCompiler_47_cor3.dll" LogicalName="wpfhw.Assets.Native.D3DCompiler_47_cor3.dll" />
+		<EmbeddedResource Include="Assets\Native\PenImc_cor3.dll" LogicalName="wpfhw.Assets.Native.PenImc_cor3.dll" />
+		<EmbeddedResource Include="Assets\Native\PresentationNative_cor3.dll" LogicalName="wpfhw.Assets.Native.PresentationNative_cor3.dll" />
+		<EmbeddedResource Include="Assets\Native\vcruntime140_cor3.dll" LogicalName="wpfhw.Assets.Native.vcruntime140_cor3.dll" />
+		<EmbeddedResource Include="Assets\Native\wpfgfx_cor3.dll" LogicalName="wpfhw.Assets.Native.wpfgfx_cor3.dll" />
 	</ItemGroup>
 
 	<ItemGroup>

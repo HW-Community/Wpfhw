@@ -62,7 +62,7 @@ Wpfhw 是一款基于 WPF 构建的 Windows 桌面应用，通过 [Modrinth API]
 
 - Windows 10 1809 及以上版本
 - 屏幕分辨率不低于 1280×720
-- 框架依赖版需要 [.NET 10 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/10.0/runtime)；自包含单文件版无需安装 .NET
+- 框架依赖版需要 [.NET 10 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/10.0/runtime)；自包含版（`self-contained` 目录）无需安装 .NET
 
 ### 获取最新版本
 
@@ -162,19 +162,19 @@ build.bat
 
 ```bat
 build.bat Release all
-build.bat Release self
+build.bat Release self-full
+build.bat Release self-single
 build.bat Release fx-single
-build.bat Release fx-full
 build.bat Debug all
 ```
 
 | 形态 | 产物 | 目标机要求 |
 |------|------|-----------|
-| `self` | `dist\Release\self-contained-single\Wpfhw.exe` | 无需安装 .NET |
-| `fx-single` | `dist\Release\framework-single\Wpfhw.exe` | .NET 10 Desktop Runtime x64 |
-| `fx-full` | `dist\Release\framework-full\` | .NET 10 Desktop Runtime x64 |
+| `self-full` | `dist\Release\self-contained\`（目录） | 无需安装 .NET |
+| `self-single` | `dist\Release\self-contained-single\Wpfhw.exe`（单 exe） | 无需安装 .NET |
+| `fx-single` | `dist\Release\framework-single\Wpfhw.exe`（单 exe） | .NET 10 Desktop Runtime x64 |
 
-`self` 与 `fx-single` 都只有一个 `Wpfhw.exe`；首次启动时会把 WebView2 的 native 加载器解压到 TEMP，TEMP 被限制时请改用 `fx-full` 目录形态。
+`self-full` 是完整目录，直接运行其中的 `Wpfhw.exe`。`self-single` 是一个 exe，WPF native 库已嵌入，启动时释放到 `%LOCALAPPDATA%\Wpfhw\runtime`（不可写则程序目录），不需要写 TEMP。`fx-single` 也是一个 exe，WebView2Loader 已嵌入，登录时自动释放到程序目录或 LocalAppData，不需要额外文件。
 
 ## 参与贡献
 
