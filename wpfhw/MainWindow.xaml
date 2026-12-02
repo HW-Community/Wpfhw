@@ -114,6 +114,8 @@
                                         Click="PrimaryNav_Click" Style="{StaticResource NavButton}"/>
                                 <Button x:Name="navSettings" Content="设置" Tag="settings"
                                         Click="PrimaryNav_Click" Style="{StaticResource NavButton}"/>
+                                <Button x:Name="navMultiplayer" Content="联机" Tag="multiplayer"
+                                        Click="PrimaryNav_Click" Style="{StaticResource NavButton}"/>
                             </StackPanel>
                         </Grid>
                     </Border>
@@ -144,6 +146,7 @@
                 <views:LaunchView x:Name="pageLaunch"/>
                 <views:DownloadView x:Name="pageDownload" Visibility="Collapsed"/>
                 <views:SettingsView x:Name="pageSettings" Visibility="Collapsed"/>
+                <views:MultiplayerView x:Name="pageMultiplayer" Visibility="Collapsed"/>
             </Grid>
 
             <!-- 子页面：实例选择 / 任务管理 / 实例设置，盖住整块内容区并带返回按钮 -->

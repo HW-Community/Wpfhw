@@ -65,6 +65,9 @@ public class AppSettings
     public LoginMode LoginMode { get; set; } = LoginMode.Offline;
     public string OfflineUsername { get; set; } = "Player";
 
+    /// <summary>联机页使用的显示名，留空时沿用当前离线用户名。</summary>
+    public string MultiplayerPlayerName { get; set; } = "";
+
     /// <summary>用过的离线游戏名，最新的排在前面。</summary>
     public List<string> OfflineUsernames { get; set; } = new();
     public string JavaPath { get; set; } = "";
@@ -102,6 +105,7 @@ public class AppSettings
                         loaded.DownloadSource = DownloadSource.Bmclapi;
                     if (string.IsNullOrWhiteSpace(loaded.OfflineUsername))
                         loaded.OfflineUsername = "Player";
+                    loaded.MultiplayerPlayerName ??= "";
                     loaded.OfflineUsernames ??= new List<string>();
                     return loaded;
                 }

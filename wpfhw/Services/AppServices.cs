@@ -21,6 +21,7 @@ public static class AppServices
     public static LaunchService Launcher { get; private set; } = null!;
     public static RunningGames Running { get; private set; } = null!;
     public static ModpackInstaller Modpacks { get; private set; } = null!;
+    public static TerracottaService Terracotta { get; private set; } = null!;
 
     /// <summary>这些入口由主窗口在初始化时接上，页面只负责调用。</summary>
     public static Action? OpenInstancePicker { get; set; }
@@ -81,6 +82,7 @@ public static class AppServices
         Launcher = new LaunchService(Settings, Versions);
         Running = new RunningGames();
         Modpacks = new ModpackInstaller();
+        Terracotta = new TerracottaService();
 
         Instances.Load();
         _initialized = true;

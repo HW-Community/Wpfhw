@@ -1,0 +1,265 @@
+<UserControl x:Class="wpfhw.Views.MultiplayerView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FontFamily="Segoe UI, Microsoft YaHei UI, Microsoft YaHei">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0 0 0 16">
+            <Border Width="44" Height="44" CornerRadius="14"
+                    Background="{DynamicResource ThemeAccentSoft}" Margin="0 0 12 0">
+                <Path Width="24" Height="24" Stretch="Uniform"
+                      Fill="{DynamicResource ThemeAccent}"
+                      Data="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/>
+            </Border>
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="联机" FontSize="24" FontWeight="Bold"
+                           Foreground="{DynamicResource ThemePrimaryText}"/>
+                <TextBlock Text="和好友一起玩，无需公网 IP" FontSize="12"
+                           Foreground="{DynamicResource ThemeTertiaryText}" Margin="0 3 0 0"/>
+            </StackPanel>
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled"
+                      HorizontalContentAlignment="Stretch"
+                      VerticalContentAlignment="Center">
+            <Grid MaxWidth="860" HorizontalAlignment="Stretch">
+                <!-- 组件下载 / 启动 -->
+                <Border x:Name="prepareCard" Visibility="Collapsed"
+                        MaxWidth="440" HorizontalAlignment="Center"
+                        Background="{DynamicResource ThemeCardBackground}"
+                        BorderBrush="{DynamicResource ThemeBorder}"
+                        BorderThickness="1" CornerRadius="18" Padding="28,24">
+                    <StackPanel>
+                        <TextBlock x:Name="txtPrepareTitle" Text="正在准备联机组件…"
+                                   FontSize="16" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource ThemePrimaryText}"/>
+                        <ProgressBar x:Name="prepareProgress" Style="{StaticResource TaskProgressBar}"
+                                     Minimum="0" Maximum="100" Value="0"
+                                     Height="6" Margin="0 16 0 0"/>
+                        <TextBlock x:Name="txtPreparePercent" Text="0%" FontSize="12"
+                                   Foreground="{DynamicResource ThemeTertiaryText}"
+                                   Margin="0 8 0 0"/>
+                        <TextBlock x:Name="txtPrepareDetail" Visibility="Collapsed"
+                                   FontSize="13"
+                                   Foreground="{DynamicResource ThemeSecondaryText}"
+                                   TextWrapping="Wrap" Margin="0 8 0 0"/>
+                        <Button x:Name="btnRetryPrepare" Content="重试"
+                                Style="{StaticResource PrimaryButton}"
+                                HorizontalAlignment="Left" Margin="0 18 0 0"
+                                Visibility="Collapsed" Click="BtnRetryPrepare_Click"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- 创建 / 加入 -->
+                <StackPanel x:Name="mainPanel" Visibility="Collapsed" VerticalAlignment="Top">
+                    <Border x:Name="errorBanner" Visibility="Collapsed"
+                            Background="{DynamicResource ThemeCardAltBackground}"
+                            BorderBrush="{DynamicResource ThemeBorder}"
+                            BorderThickness="1" CornerRadius="14"
+                            Padding="16 12" Margin="0 0 0 12">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="txtGlobalError" FontSize="13"
+                                       Foreground="{DynamicResource ThemePrimaryText}"
+                                       TextWrapping="Wrap" VerticalAlignment="Center"
+                                       Margin="0 0 12 0"/>
+                            <Button x:Name="btnBack" Grid.Column="1" Content="返回"
+                                    Style="{StaticResource SecondaryButton}"
+                                    Click="BtnBack_Click"/>
+                        </Grid>
+                    </Border>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="16"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- 创建房间 -->
+                        <Border Grid.Column="0" VerticalAlignment="Top"
+                                Background="{DynamicResource ThemeCardBackground}"
+                                BorderBrush="{DynamicResource ThemeBorder}"
+                                BorderThickness="1" CornerRadius="20" Padding="24">
+                            <StackPanel>
+                                <TextBlock Text="创建房间" FontSize="16" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource ThemePrimaryText}"/>
+
+                                <TextBlock x:Name="lblHostName" Text="显示名" FontSize="12"
+                                           Foreground="{DynamicResource ThemeSecondaryText}"
+                                           Margin="0 18 0 6"/>
+                                <TextBox x:Name="txtHostName" Style="{StaticResource ModernTextBox}"
+                                         Height="40" FontSize="13"/>
+                                <Button x:Name="btnCreate" Content="创建房间"
+                                        Style="{StaticResource PrimaryButton}"
+                                        Height="42" Margin="0 12 0 0"
+                                        Click="BtnCreate_Click"/>
+
+                                <StackPanel x:Name="panelHostStatus" Visibility="Collapsed"
+                                            Margin="0 16 0 0">
+                                    <TextBlock x:Name="txtHostStatus" FontSize="13"
+                                               Foreground="{DynamicResource ThemeSecondaryText}"
+                                               TextWrapping="Wrap"/>
+
+                                    <StackPanel x:Name="hostCodeBox" Visibility="Collapsed"
+                                                Margin="0 4 0 0">
+                                        <TextBlock Text="房间码" FontSize="12"
+                                                   Foreground="{DynamicResource ThemeTertiaryText}"
+                                                   Margin="0 0 0 6"/>
+                                        <Border Background="{DynamicResource ThemeCardAltBackground}"
+                                                CornerRadius="12" Padding="14 10">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBox x:Name="txtRoomCode" IsReadOnly="True"
+                                                         Background="Transparent" BorderThickness="0"
+                                                         Padding="0" FontSize="18" FontWeight="Bold"
+                                                         FontFamily="Consolas, Courier New"
+                                                         Foreground="{DynamicResource ThemePrimaryText}"
+                                                         VerticalContentAlignment="Center"/>
+                                                <Button x:Name="btnCopyRoom" Grid.Column="1"
+                                                        Content="复制"
+                                                        Style="{StaticResource LinkButton}"
+                                                        Padding="8 4" Margin="8 0 0 0"
+                                                        Click="BtnCopyRoom_Click"/>
+                                            </Grid>
+                                        </Border>
+                                    </StackPanel>
+
+                                    <StackPanel x:Name="hostMembersBox" Visibility="Collapsed"
+                                                Margin="0 14 0 0">
+                                        <TextBlock Text="成员" FontSize="12"
+                                                   Foreground="{DynamicResource ThemeTertiaryText}"
+                                                   Margin="0 0 0 4"/>
+                                        <ItemsControl x:Name="lstHostMembers">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Grid Margin="0 3">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Text="{Binding Name}" FontSize="13"
+                                                                   Foreground="{DynamicResource ThemePrimaryText}"
+                                                                   TextTrimming="CharacterEllipsis"/>
+                                                        <TextBlock Grid.Column="1" Text="{Binding Role}"
+                                                                   FontSize="12"
+                                                                   Foreground="{DynamicResource ThemeTertiaryText}"
+                                                                   Margin="8 0 0 0"/>
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+
+                                    <Button x:Name="btnLeaveHost" Content="离开房间"
+                                            Style="{StaticResource SecondaryButton}"
+                                            HorizontalAlignment="Left" Margin="0 16 0 0"
+                                            Click="BtnLeaveHost_Click"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 加入房间 -->
+                        <Border Grid.Column="2" VerticalAlignment="Top"
+                                Background="{DynamicResource ThemeCardBackground}"
+                                BorderBrush="{DynamicResource ThemeBorder}"
+                                BorderThickness="1" CornerRadius="20" Padding="24">
+                            <StackPanel>
+                                <TextBlock Text="加入房间" FontSize="16" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource ThemePrimaryText}"/>
+
+                                <TextBlock x:Name="lblGuestName" Text="显示名" FontSize="12"
+                                           Foreground="{DynamicResource ThemeSecondaryText}"
+                                           Margin="0 18 0 6"/>
+                                <TextBox x:Name="txtGuestName" Style="{StaticResource ModernTextBox}"
+                                         Height="40" FontSize="13"/>
+
+                                <TextBlock x:Name="lblRoomCode" Text="房间码" FontSize="12"
+                                           Foreground="{DynamicResource ThemeSecondaryText}"
+                                           Margin="0 12 0 6"/>
+                                <TextBox x:Name="txtRoomInput" Style="{StaticResource ModernTextBox}"
+                                         Height="40" FontSize="13"
+                                         Tag="U/XXXX-XXXX-XXXX-XXXX"/>
+                                <Button x:Name="btnJoin" Content="加入房间"
+                                        Style="{StaticResource PrimaryButton}"
+                                        Height="42" Margin="0 12 0 0"
+                                        Click="BtnJoin_Click"/>
+
+                                <StackPanel x:Name="panelGuestStatus" Visibility="Collapsed"
+                                            Margin="0 16 0 0">
+                                    <TextBlock x:Name="txtGuestStatus" FontSize="13"
+                                               Foreground="{DynamicResource ThemeSecondaryText}"
+                                               TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="txtDifficulty" FontSize="12"
+                                               Foreground="{DynamicResource ThemeTertiaryText}"
+                                               Visibility="Collapsed" Margin="0 4 0 0"/>
+
+                                    <StackPanel x:Name="guestUrlBox" Visibility="Collapsed"
+                                                Margin="0 12 0 0">
+                                        <TextBlock Text="直连地址" FontSize="12"
+                                                   Foreground="{DynamicResource ThemeTertiaryText}"
+                                                   Margin="0 0 0 6"/>
+                                        <Border Background="{DynamicResource ThemeCardAltBackground}"
+                                                CornerRadius="12" Padding="14 10">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBox x:Name="txtGuestUrl" IsReadOnly="True"
+                                                         Background="Transparent" BorderThickness="0"
+                                                         Padding="0" FontSize="13"
+                                                         FontFamily="Consolas, Courier New"
+                                                         Foreground="{DynamicResource ThemePrimaryText}"
+                                                         VerticalContentAlignment="Center"/>
+                                                <Button x:Name="btnCopyUrl" Grid.Column="1"
+                                                        Content="复制"
+                                                        Style="{StaticResource LinkButton}"
+                                                        Padding="8 4" Margin="8 0 0 0"
+                                                        Click="BtnCopyUrl_Click"/>
+                                            </Grid>
+                                        </Border>
+                                    </StackPanel>
+
+                                    <TextBlock x:Name="txtGuestOkHint" Visibility="Collapsed"
+                                               Text="也可以在多人游戏列表的「陶瓦联机大厅」直接进入。"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource ThemeTertiaryText}"
+                                               TextWrapping="Wrap" Margin="0 12 0 0"/>
+
+                                    <Button x:Name="btnLeaveGuest" Content="离开房间"
+                                            Style="{StaticResource SecondaryButton}"
+                                            HorizontalAlignment="Left" Margin="0 16 0 0"
+                                            Click="BtnLeaveGuest_Click"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <TextBlock x:Name="txtActionError" Visibility="Collapsed"
+                               FontSize="12" Foreground="#ff3b30"
+                               TextWrapping="Wrap" Margin="0 12 0 0"/>
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+
+        <TextBlock Grid.Row="2" FontSize="12" HorizontalAlignment="Center"
+                   Foreground="{DynamicResource ThemeTertiaryText}" Margin="0 10 0 0">
+            <Hyperlink Click="LinkTerracotta_Click"
+                       Foreground="{DynamicResource ThemeTertiaryText}"
+                       TextDecorations="None">联机功能由陶瓦联机（Terracotta）提供</Hyperlink>
+        </TextBlock>
+    </Grid>
+</UserControl>

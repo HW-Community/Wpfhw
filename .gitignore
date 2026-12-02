@@ -22,3 +22,6 @@ Thumbs.db
 
 # 运行时数据（设置、图片缓存）
 .wpfhw/.uploads/
+
+# 其他
+.agent-teams/

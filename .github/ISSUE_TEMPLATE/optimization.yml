@@ -1,0 +1,53 @@
+name: 优化
+description: 提交优化提议
+title: "[Feature] "
+labels: [未验证]
+type: 优化
+assignees: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## ✨ 优化建议
+        请尽可能完整描述你的需求，方便开发者理解并评估
+
+  - type: checkboxes
+    id: prerequisites
+    attributes:
+      label: 提交前自检
+      options:
+        - label: 我已经检索过Issue，确认没有重复的优化提议
+          required: true
+        - label: 我确定我真的没仔细看，只是随便勾选上了，请一定要关闭issue
+          required: false
+
+  - type: textarea
+    id: feature-name
+    attributes:
+      label: 简短概述优化项
+      placeholder: 描述想要优化什么
+    validations:
+      required: true
+
+  - type: textarea
+    id: use-scene
+    attributes:
+      label: 使用场景
+      description: 在什么情况下你需要该优化
+      placeholder: 例：我觉得这个UI太丑了，我需要改进
+    validations:
+      required: true
+
+  - type: textarea
+    id: benefit
+    attributes:
+      label: 该优化好处
+    validations:
+      required: true
+
+  - type: textarea
+    id: additional-info
+    attributes:
+      label: 补充说明、参考截图或案例
+    validations:
+      required: false

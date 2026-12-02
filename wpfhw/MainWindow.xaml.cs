@@ -19,6 +19,7 @@ public partial class MainWindow : Window
     private int _pageAnimToken;
     private int _overlayAnimToken;
     private bool _primaryReady;
+    private bool _primaryNavigated;
     private bool _isClosing;
     private DropShadowEffect? _windowShadow;
     private FrameworkElement? _subPage;
@@ -32,7 +33,7 @@ public partial class MainWindow : Window
 
         _settings = AppServices.Settings;
         // 子页面写在这里：实例选择、任务管理、实例设置，各自独立，打开时盖在原页面上。
-        _pages = new FrameworkElement[] { pageLaunch, pageDownload, pageSettings };
+        _pages = new FrameworkElement[] { pageLaunch, pageDownload, pageSettings, pageMultiplayer };
         _subPages = new FrameworkElement[] { pageInstances, pageTasks, pageInstanceSettings };
         _windowShadow = windowChrome.Effect as DropShadowEffect;
 
@@ -74,6 +75,7 @@ public partial class MainWindow : Window
             AppServices.Running.CloseAll();
             AppServices.Tasks.CancelAll();
             AppServices.Downloads.CancelAll();
+            AppServices.Terracotta.Shutdown();
         };
     }
 
@@ -123,11 +125,15 @@ private void SaveSettings()
         {
             guard.Stop();
             windowChrome.Effect = _windowShadow;
-            NavMotion.Select(primaryNavPanel.Children, navLaunch, NavAxis.Horizontal,
-                primaryNavPanel, primaryIndicator, false);
+            // 用户在开场动画结束前已经切换过页面时，不能再把指示器和页面重置回「启动」。
+            if (!_primaryNavigated)
+            {
+                NavMotion.Select(primaryNavPanel.Children, navLaunch, NavAxis.Horizontal,
+                    primaryNavPanel, primaryIndicator, false);
+            }
             if (Opacity < 0.05 && !_isClosing)
                 ShowWindowWithoutAnimation();
-            if (!_isClosing)
+            if (!_isClosing && !_primaryNavigated)
                 (pageLaunch as INavPage)?.OnNavigatedTo();
         };
         guard.Start();
@@ -215,12 +221,14 @@ private void SaveSettings()
         {
             "download" => 1,
             "settings" => 2,
+            "multiplayer" => 3,
             _ => 0
         };
 
         NavMotion.Select(primaryNavPanel.Children, btn, NavAxis.Horizontal,
             primaryNavPanel, primaryIndicator, _primaryReady);
         _primaryReady = true;
+        _primaryNavigated = true;
         if (_subPage != null) CloseSubPageCore();
         SwitchPage(index);
     }
@@ -287,6 +295,7 @@ private void SaveSettings()
         NavMotion.Select(primaryNavPanel.Children, navDownload, NavAxis.Horizontal,
             primaryNavPanel, primaryIndicator, _primaryReady);
         _primaryReady = true;
+        _primaryNavigated = true;
         pageDownload.NavigateTo(tag);
         SwitchPage(1);
     }

@@ -14,7 +14,9 @@ rem
 rem The only requirement:
 rem   - .NET 10 SDK (x64)
 rem
-rem 构建只需要 .NET SDK。
+rem 打包流程：先发布到暂存目录，校验后再整理成品。
+rem   - 单 exe 形态只保留 Wpfhw.exe；
+rem   - 完整目录形态把整个发布目录移到成品目录。
 rem ============================================================
 setlocal EnableDelayedExpansion
 
@@ -52,7 +54,7 @@ if errorlevel 1 (
     echo   Direct link:   https://aka.ms/dotnet/10.0/dotnet-sdk-win-x64.exe
     exit /b 1
 )
-dotnet --list-sdks 2>nul | findstr /r /c:"^10\." >nul
+dotnet --list-sdks 2>nul | findstr /b /c:"10." >nul
 if errorlevel 1 (
     echo [ERROR] .NET 10 SDK not found. Installed SDKs:
     dotnet --list-sdks
@@ -61,15 +63,16 @@ if errorlevel 1 (
     exit /b 1
 )
 
-rem ---------- Publish WPF ----------
+rem ---------- Publish ----------
 set "DIST=!ROOT!\dist\!CONFIG!"
 if not exist "!DIST!" mkdir "!DIST!"
+set "STAGE=!DIST!\.publish"
 
 rem 旧版产出过 framework-full，现在只需要三种形态，清掉避免混淆。
 if exist "!DIST!\framework-full" rmdir /s /q "!DIST!\framework-full" >nul 2>nul
 
 for %%M in (!MODES!) do (
-    call :publish_one %%M
+    call :build_one %%M
     if errorlevel 1 goto :fail
 )
 
@@ -85,7 +88,7 @@ echo.
 echo Notes:
 echo   - self-contained is a folder: run Wpfhw.exe inside it; no .NET needed.
 echo   - self-contained-single is one exe, no .NET needed; it extracts native
-echo     libraries to a writable temp folder on first launch.
+echo     libraries to a per-user writable folder on first launch.
 echo   - framework-single is one exe and needs .NET 10 Desktop Runtime x64.
 echo   - framework-single embeds WebView2Loader.dll and releases it on first login.
 echo   - .NET runtime download:
@@ -94,35 +97,30 @@ pause
 endlocal
 exit /b 0
 
-:publish_one
+:build_one
 set "FLAVOR=%~1"
 set "OUT_NAME="
 set "SELF=false"
 set "SINGLE=false"
-set "NATIVE=false"
 set "EMBED_WPF=false"
-set "DELETE_LOADER=false"
-set "DELETE_NATIVE=false"
-if /I "!FLAVOR!"=="self-full" (
-    set "OUT_NAME=self-contained"
-    set "SELF=true"
-    set "SINGLE=false"
-    set "NATIVE=false"
+set "EXE_ONLY=false"
+if /I "!FLAVOR!"=="fx-single" (
+    set "OUT_NAME=framework-single"
+    set "SELF=false"
+    set "SINGLE=true"
+    set "EXE_ONLY=true"
 )
 if /I "!FLAVOR!"=="self-single" (
     set "OUT_NAME=self-contained-single"
     set "SELF=true"
     set "SINGLE=true"
-    set "NATIVE=false"
     set "EMBED_WPF=true"
-    set "DELETE_NATIVE=true"
+    set "EXE_ONLY=true"
 )
-if /I "!FLAVOR!"=="fx-single" (
-    set "OUT_NAME=framework-single"
-    set "SELF=false"
-    set "SINGLE=true"
-    set "NATIVE=false"
-    set "DELETE_LOADER=true"
+if /I "!FLAVOR!"=="self-full" (
+    set "OUT_NAME=self-contained"
+    set "SELF=true"
+    set "SINGLE=false"
 )
 if "!OUT_NAME!"=="" (
     echo [ERROR] Unknown publish flavor: !FLAVOR!
@@ -138,34 +136,57 @@ if exist "!OUT_DIR!" (
         exit /b 1
     )
 )
+if exist "!STAGE!" rmdir /s /q "!STAGE!" >nul 2>nul
 
 echo.
 echo --- Publishing !OUT_NAME! ---
-dotnet publish "!ROOT!\wpfhw\wpfhw.csproj" -c !CONFIG! -r win-x64 --self-contained !SELF! -p:PublishSingleFile=!SINGLE! -p:IncludeNativeLibrariesForSelfExtract=!NATIVE! -p:EmbedWpfNative=!EMBED_WPF! -p:DebugType=embedded -o "!OUT_DIR!" -v:minimal -nologo
+dotnet publish "!ROOT!\wpfhw\wpfhw.csproj" -c !CONFIG! -r win-x64 --self-contained !SELF! -p:PublishSingleFile=!SINGLE! -p:IncludeNativeLibrariesForSelfExtract=false -p:EmbedWpfNative=!EMBED_WPF! -p:DebugType=embedded -o "!STAGE!" -v:minimal -nologo
 if errorlevel 1 (
-    call :cleanup_failed "!OUT_DIR!"
+    call :cleanup_failed "!STAGE!"
     exit /b 1
 )
 
-if not exist "!OUT_DIR!\Wpfhw.exe" (
-    echo [ERROR] !OUT_DIR!\Wpfhw.exe was not generated.
-    call :cleanup_failed "!OUT_DIR!"
+if not exist "!STAGE!\Wpfhw.exe" (
+    echo [ERROR] Wpfhw.exe was not generated for !OUT_NAME!.
+    call :cleanup_failed "!STAGE!"
     exit /b 1
 )
 
-rem 单 exe 产物：WebView2Loader.dll 已嵌入程序集，首次登录时释放，不需要留在目录里。
-if /I "!DELETE_LOADER!"=="true" if exist "!OUT_DIR!\WebView2Loader.dll" (
-    del /q "!OUT_DIR!\WebView2Loader.dll" >nul 2>nul
-)
-
-rem 自包含单 exe：WPF native 已嵌入程序集，启动时释放到可写目录，不再依赖 TEMP。
-if /I "!DELETE_NATIVE!"=="true" (
-    for %%F in (D3DCompiler_47_cor3.dll PenImc_cor3.dll PresentationNative_cor3.dll vcruntime140_cor3.dll wpfgfx_cor3.dll) do (
-        if exist "!OUT_DIR!\%%F" del /q "!OUT_DIR!\%%F" >nul 2>nul
+if /I "!EXE_ONLY!"=="true" (
+    rem 单 exe 形态：WebView2Loader 和 WPF native 都已嵌入程序集，
+    rem 发布目录里的散落 DLL 不需要保留，只取 exe。
+    if not exist "!OUT_DIR!" mkdir "!OUT_DIR!"
+    move /y "!STAGE!\Wpfhw.exe" "!OUT_DIR!\Wpfhw.exe" >nul
+    if errorlevel 1 (
+        echo [ERROR] Cannot move Wpfhw.exe to "!OUT_DIR!".
+        call :cleanup_failed "!STAGE!"
+        call :cleanup_failed "!OUT_DIR!"
+        exit /b 1
     )
-    if exist "!OUT_DIR!\WebView2Loader.dll" del /q "!OUT_DIR!\WebView2Loader.dll" >nul 2>nul
+    call :count_files "!OUT_DIR!"
+    if not "!FILE_COUNT!"=="1" (
+        echo [ERROR] !OUT_NAME! is not a single exe: found !FILE_COUNT! files in "!OUT_DIR!".
+        call :cleanup_failed "!STAGE!"
+        call :cleanup_failed "!OUT_DIR!"
+        exit /b 1
+    )
+    rmdir /s /q "!STAGE!" >nul 2>nul
+) else (
+    rem 完整目录形态：把整个发布目录移到成品位置。
+    move "!STAGE!" "!OUT_DIR!" >nul
+    if errorlevel 1 (
+        echo [ERROR] Cannot move publish output to "!OUT_DIR!".
+        call :cleanup_failed "!STAGE!"
+        call :cleanup_failed "!OUT_DIR!"
+        exit /b 1
+    )
 )
 
+exit /b 0
+
+:count_files
+set "FILE_COUNT=0"
+for /f %%C in ('dir /b /a-d "%~1" 2^>nul ^| find /c /v ""') do set "FILE_COUNT=%%C"
 exit /b 0
 
 :cleanup_failed
@@ -174,7 +195,7 @@ if not exist "!FAILED_DIR!" exit /b 0
 echo Cleaning failed output: !FAILED_DIR!
 rmdir /s /q "!FAILED_DIR!" >nul 2>nul
 if exist "!FAILED_DIR!" (
-    echo [WARN] Could not fully remove "!FAILED_DIR!" — close any running Wpfhw.exe from it.
+    echo [WARN] Could not fully remove "!FAILED_DIR!" - close any running Wpfhw.exe from it.
 )
 exit /b 0
 
@@ -184,5 +205,3 @@ echo Build failed.
 pause
 endlocal
 exit /b 1
-
-
